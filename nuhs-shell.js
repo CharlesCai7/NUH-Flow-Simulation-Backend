@@ -72,7 +72,7 @@
   }
 
   /* ---------- top bar ---------- */
-  /* opts: { active:"plan"|"simulate", onImport, onExport, onPng, onSave,
+  /* opts: { active:"plan"|"simulate"|"playback", onImport, onExport, onPng, onSave,
              onHelp, pngEnabled:Boolean, showPng:Boolean } */
   function mountTopBar(opts){
     opts = opts || {};
@@ -82,7 +82,8 @@
 
     var tabs = el("nav", "tabs");
     [["plan","PLAN","ed_flow_annotator.html"],
-     ["simulate","SIMULATE","ed_flow_sim.html"]].forEach(function(t){
+     ["simulate","SIMULATE","ed_flow_sim.html"],
+     ["playback","PLAYBACK","ed_flow_playback.html"]].forEach(function(t){
       var a = el("a", "tab" + (opts.active === t[0] ? " active" : ""), t[1]);
       a.href = t[2];
       if(opts.active === t[0]) a.setAttribute("aria-current","page");

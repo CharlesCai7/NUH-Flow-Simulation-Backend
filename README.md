@@ -37,6 +37,7 @@ Then open:
 
 - PLAN — <http://localhost:8000/ed_flow_annotator.html>
 - SIMULATE — <http://localhost:8000/ed_flow_sim.html>
+- CE - <http://localhost:8000/ed_flow_playback.html>
 
 Stop the server with `Ctrl-C`, or from another terminal:
 

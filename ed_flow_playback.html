@@ -1,0 +1,997 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Children's ED Flow Playback</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Open+Sans:wght@600;700&display=swap">
+<style>
+  :root{
+    color-scheme: light;
+    --plane:#eef1f0;
+    --surface:#ffffff;
+    --panel:#f5f8f7;
+    --floor:#e9edeb;
+    --floor-line:#c1cbc8;
+    --floor-inactive:#eceeed;
+    --ink:#13201e;
+    --ink-2:#4b5a57;
+    --ink-mute:#7c8a86;
+    --hair:#dce2e0;
+    --hair-strong:#c7cfcd;
+    --accent:#0c837a;
+    --accent-soft:#d3e8e5;
+    --resus:#d83a3a;
+    --p3:#0e9b6d;
+    --admit:#4a3aa7;
+    --warn:#c0392f;
+    --shadow:0 1px 2px rgba(16,32,30,.05),0 10px 30px rgba(16,32,30,.07);
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      color-scheme: dark;
+      --plane:#0c1211;
+      --surface:#141f1d;
+      --panel:#182523;
+      --floor:#0f1918;
+      --floor-line:#324340;
+      --floor-inactive:#16211f;
+      --ink:#edf3f1;
+      --ink-2:#a6b5b1;
+      --ink-mute:#7e8e8a;
+      --hair:#243330;
+      --hair-strong:#31423f;
+      --accent:#2fd3bd;
+      --accent-soft:#123a37;
+      --resus:#e66767;
+      --p3:#1cb888;
+      --admit:#9d93ec;
+      --warn:#e56a5f;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 34px rgba(0,0,0,.4);
+    }
+  }
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --plane:#0c1211;
+    --surface:#141f1d;
+    --panel:#182523;
+    --floor:#0f1918;
+    --floor-line:#324340;
+    --floor-inactive:#16211f;
+    --ink:#edf3f1;
+    --ink-2:#a6b5b1;
+    --ink-mute:#7e8e8a;
+    --hair:#243330;
+    --hair-strong:#31423f;
+    --accent:#2fd3bd;
+    --accent-soft:#123a37;
+    --resus:#e66767;
+    --p3:#1cb888;
+    --admit:#9d93ec;
+    --warn:#e56a5f;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 34px rgba(0,0,0,.4);
+  }
+
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    background:var(--plane);
+    color:var(--ink);
+    font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* shared NUHS command bar (matches nuhs.css .topbar; always dark, like PLAN / SIMULATE) */
+  .nuhs-bar{
+    display:flex;align-items:center;gap:16px;height:56px;padding:0 20px;
+    background:#0D1D31;border-bottom:1px solid #254563;
+    font-family:"Open Sans","Helvetica Neue",Arial,sans-serif;
+  }
+  .nuhs-bar .brand{font-weight:700;font-size:13px;color:#F6FAFD;white-space:nowrap}
+  .nuhs-bar nav{display:flex;height:100%}
+  .nuhs-bar a{
+    display:flex;align-items:center;font:600 12px/1 "Open Sans","Helvetica Neue",Arial,sans-serif;
+    letter-spacing:.1em;text-transform:uppercase;color:#A8BAD0;text-decoration:none;
+    padding:0 24px;border-bottom:2px solid transparent
+  }
+  .nuhs-bar a:hover{color:#F6FAFD}
+  .nuhs-bar a.active{color:#F6FAFD;border-bottom-color:#00A9E0}
+  @media (max-width:640px){ .nuhs-bar .brand{display:none} .nuhs-bar a{padding:0 15px} }
+
+  .wrap{max-width:1400px;margin:0 auto;padding:26px 22px 60px}
+  .mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+
+  header.top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px 26px;margin-bottom:22px}
+  .title-block h1{
+    font-size:24px;font-weight:600;margin:0;letter-spacing:-.01em;text-wrap:balance;
+  }
+  .title-block p{margin:4px 0 0;color:var(--ink-2);font-size:13.5px;max-width:60ch}
+  .theme-toggle{margin-left:auto;display:flex;gap:2px;background:var(--panel);border:1px solid var(--hair);border-radius:9px;padding:3px}
+  .theme-toggle button{
+    font:inherit;font-size:12px;color:var(--ink-mute);background:none;border:0;border-radius:6px;
+    padding:5px 9px;cursor:pointer
+  }
+  .theme-toggle button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+  .chip{
+    display:flex;align-items:baseline;gap:7px;background:var(--surface);border:1px solid var(--hair);
+    border-radius:999px;padding:6px 13px;font-size:12.5px;color:var(--ink-2);box-shadow:var(--shadow)
+  }
+  .chip b{color:var(--ink);font-weight:600;font-size:13px}
+  .chip .dot{width:8px;height:8px;border-radius:50%;align-self:center}
+
+  .stage{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:18px;align-items:start}
+  @media (max-width:900px){.stage{grid-template-columns:1fr}}
+
+  .card{background:var(--surface);border:1px solid var(--hair);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .card-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px 0}
+  .card-h h2{margin:0;font-size:13px;font-weight:600;letter-spacing:.02em}
+  .card-h .sub{font-size:11.5px;color:var(--ink-mute)}
+
+  .floor-wrap{position:relative;aspect-ratio:1000/620;margin:10px 14px 14px}
+  #floor{position:absolute;inset:0;width:100%;height:100%}
+  .floor-badge{
+    position:absolute;left:14px;bottom:12px;display:none;align-items:center;gap:7px;
+    background:var(--warn);color:#fff;font-size:11.5px;font-weight:600;padding:5px 11px;border-radius:999px
+  }
+  .floor-badge.on{display:flex}
+
+  .panel-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:16px}
+  .clock{display:flex;align-items:baseline;gap:10px}
+  .clock .big{font-size:32px;font-weight:600;letter-spacing:-.02em}
+  .clock .day{font-size:12px;color:var(--ink-mute)}
+  .transport{display:flex;flex-wrap:wrap;gap:6px}
+  .transport button{
+    font:inherit;font-size:12px;font-weight:500;color:var(--ink);background:var(--panel);
+    border:1px solid var(--hair-strong);border-radius:8px;padding:7px 10px;cursor:pointer
+  }
+  .transport button:hover{border-color:var(--accent)}
+  .transport button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .speeds{display:flex;gap:3px;margin-left:auto;background:var(--panel);border:1px solid var(--hair);border-radius:8px;padding:3px}
+  .speeds button{border:0;background:none;padding:5px 8px;border-radius:5px;font-size:11.5px}
+  .speeds button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+
+  .meters{display:flex;flex-direction:column;gap:11px}
+  .meter .row1{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;margin-bottom:4px}
+  .meter .row1 .v{color:var(--ink-2)}
+  .meter .row1 .v b{color:var(--ink);font-size:12.5px}
+  .meter .track{height:7px;border-radius:4px;background:var(--panel);overflow:hidden;border:1px solid var(--hair)}
+  .meter .fill{height:100%;background:var(--accent);border-radius:4px;transition:width .18s linear}
+  .meter.over .fill{background:var(--warn)}
+  .meter.over .row1 .v b{color:var(--warn)}
+
+  .readouts{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .ro{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:9px 11px}
+  .ro .k{font-size:10.5px;color:var(--ink-mute);letter-spacing:.03em;text-transform:uppercase}
+  .ro .val{font-size:17px;font-weight:600;margin-top:2px}
+  .ro .val small{font-size:11px;font-weight:500;color:var(--ink-mute)}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--ink-2)}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .lg-mark{width:12px;height:12px;display:inline-block}
+
+  .scrub-card{margin-top:18px;padding:14px 16px 12px}
+  .scrub-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .scrub-head h2{margin:0;font-size:13px;font-weight:600}
+  .scrub-head .sub{font-size:11.5px;color:var(--ink-mute)}
+  #scrub{width:100%;height:96px;display:block;touch-action:none;cursor:pointer}
+
+  .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+  .chart-card{padding:14px 16px 10px}
+  .chart-card h2{margin:0;font-size:13px;font-weight:600}
+  .chart-card .sub{font-size:11.5px;color:var(--ink-mute);margin:2px 0 8px}
+  .chart-card svg{width:100%;height:auto;display:block;overflow:visible}
+
+  .gantt-card{margin-top:18px;padding:14px 16px 12px}
+  .gantt-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;flex-wrap:wrap;gap:6px}
+  .gantt-head h2{margin:0;font-size:13px;font-weight:600}
+  .gantt-head .sub{font-size:11.5px;color:var(--ink-mute)}
+  #gantt-holder{position:relative;width:100%;height:600px}
+  #gantt{position:absolute;inset:0;width:100%;height:100%}
+
+  details.data{margin-top:18px;background:var(--surface);border:1px solid var(--hair);border-radius:var(--radius);box-shadow:var(--shadow)}
+  details.data summary{padding:13px 16px;font-size:13px;font-weight:600;cursor:pointer;list-style:none}
+  details.data summary::-webkit-details-marker{display:none}
+  details.data summary::after{content:"  show table ▸";color:var(--ink-mute);font-weight:400;font-size:12px}
+  details.data[open] summary::after{content:"  hide table ▾"}
+  .tbl-scroll{overflow-x:auto;max-height:420px;overflow-y:auto;border-top:1px solid var(--hair)}
+  table{border-collapse:collapse;width:100%;font-size:12px}
+  th,td{padding:6px 12px;text-align:right;white-space:nowrap}
+  th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+  thead th{position:sticky;top:0;background:var(--panel);color:var(--ink-2);font-weight:600;border-bottom:1px solid var(--hair-strong)}
+  tbody tr:nth-child(even){background:var(--panel)}
+  td.tag-r{color:var(--resus);font-weight:600}
+  td.tag-p{color:var(--p3);font-weight:600}
+  td.adm{color:var(--admit);font-weight:600}
+
+  .tip{
+    position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--surface);
+    font-size:11.5px;line-height:1.45;padding:7px 9px;border-radius:7px;max-width:220px;opacity:0;
+    transition:opacity .1s;box-shadow:var(--shadow)
+  }
+  .tip.on{opacity:1}
+  .tip b{font-weight:600}
+  .foot{margin-top:26px;font-size:11.5px;color:var(--ink-mute);max-width:78ch}
+  .foot code{font-family:"IBM Plex Mono",monospace;font-size:11px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="nuhs-bar">
+  <span class="brand">Emergency Department Simulator</span>
+  <nav>
+    <a href="ed_flow_annotator.html">Plan</a>
+    <a href="ed_flow_sim.html">Simulate</a>
+    <a class="active" aria-current="page" href="#">Playback</a>
+  </nav>
+</header>
+
+<div class="wrap">
+  <header class="top">
+    <div class="title-block">
+      <h1>Children's Emergency &mdash; one simulated day, on the floorplan</h1>
+      <p>150 patient avatars replayed from their real event timestamps: arrival &rarr; registration &rarr; the wait for a doctor &rarr; care &rarr; discharge or admission. Watch the evening peak fill the Priority&nbsp;3 area.</p>
+    </div>
+    <div class="theme-toggle" role="group" aria-label="Colour theme">
+      <button data-theme-set="system" aria-pressed="true">System</button>
+      <button data-theme-set="light" aria-pressed="false">Light</button>
+      <button data-theme-set="dark" aria-pressed="false">Dark</button>
+    </div>
+  </header>
+
+  <div class="chips" id="chips"></div>
+
+  <div class="stage">
+    <div class="card floor-card">
+      <div class="card-h">
+        <h2>DEPARTMENT MAP</h2>
+        <span class="sub" id="floor-sub">drag the timeline below to scrub &middot; hover an avatar</span>
+      </div>
+      <div class="floor-wrap">
+        <canvas id="floor"></canvas>
+        <div class="floor-badge" id="floor-badge">queue backing up &mdash; <span id="badge-n"></span> waiting for a doctor</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="panel-body">
+        <div>
+          <div class="clock">
+            <span class="big mono" id="clock">00:00</span>
+            <span class="day mono" id="clock-day"></span>
+          </div>
+          <div class="transport" style="margin-top:10px">
+            <button class="primary" id="btn-play">Pause</button>
+            <button id="btn-restart">Restart</button>
+            <button id="btn-peak">Jump to 21:30</button>
+            <div class="speeds" role="group" aria-label="Playback speed">
+              <button data-speed="30">&frac12;&times;</button>
+              <button data-speed="60" aria-pressed="true">1&times;</button>
+              <button data-speed="120">2&times;</button>
+              <button data-speed="240">4&times;</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="meters" id="meters"></div>
+
+        <div class="readouts" id="readouts"></div>
+
+        <div class="legend">
+          <span><svg class="lg-mark" viewBox="-6 -6 12 12"><path d="M0,-5 5,0 0,5 -5,0Z" fill="var(--resus)"/></svg> Resuscitation</span>
+          <span><svg class="lg-mark" viewBox="-6 -6 12 12"><circle r="4.6" fill="var(--p3)"/></svg> Priority&nbsp;3</span>
+          <span><svg class="lg-mark" viewBox="-7 -7 14 14"><circle r="4.4" fill="none" stroke="var(--admit)" stroke-width="2"/></svg> to be admitted</span>
+          <span><svg class="lg-mark" viewBox="-6 -6 12 12"><circle r="4.6" fill="var(--ink-mute)"/></svg> at registration</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card scrub-card">
+    <div class="scrub-head">
+      <h2>Patients in the department</h2>
+      <span class="sub" id="census-now"></span>
+    </div>
+    <canvas id="scrub"></canvas>
+  </div>
+
+  <div class="charts">
+    <div class="card chart-card">
+      <h2>Arrivals by half-hour</h2>
+      <p class="sub">The 20:00&ndash;23:00 band (shaded) brings 60 of the day's 150 children.</p>
+      <svg id="c-arrivals" viewBox="0 0 460 250"></svg>
+    </div>
+    <div class="card chart-card">
+      <h2>Length of stay vs. arrival time</h2>
+      <p class="sub">Each mark is one child. Stays balloon for evening-peak arrivals.</p>
+      <svg id="c-los" viewBox="0 0 460 250"></svg>
+    </div>
+    <div class="card chart-card">
+      <h2>Wait for a doctor: off-peak vs. evening peak</h2>
+      <p class="sub">Median shown as the vertical tick on each lane.</p>
+      <svg id="c-wait" viewBox="0 0 460 250"></svg>
+    </div>
+  </div>
+
+  <div class="card gantt-card">
+    <div class="gantt-head">
+      <h2>Every patient's journey</h2>
+      <span class="sub">rows sorted by arrival &nbsp;&middot;&nbsp; <span style="color:var(--ink-mute)">registration wait</span> &nbsp;/&nbsp; <span style="color:var(--resus)">■</span><span style="color:var(--p3)">■</span> wait for doctor (pale) &nbsp;/&nbsp; in care (solid)</span>
+    </div>
+    <div id="gantt-holder">
+      <canvas id="gantt"></canvas>
+    </div>
+  </div>
+
+  <details class="data">
+    <summary>Patient event log (150 rows)</summary>
+    <div class="tbl-scroll">
+      <table id="tbl">
+        <thead><tr>
+          <th>#</th><th>Care area</th><th>Arrival</th><th>Reg. wait</th>
+          <th>Doctor wait</th><th>LoS</th><th>Departure</th><th>Disposition</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </details>
+
+  <p class="foot">
+    Playback is driven directly by each patient's recorded timestamps &mdash; walking paths between zones are schematic. Working-capacity values on the meters are illustrative reference points for a department this size, not a published standard. Times run past <code>24:00</code> into the next day, matching the source sheet. Built as a bridge between a floorplan (zones, routes) and an event-log simulation; the same data can drive a traced real plan.
+  </p>
+</div>
+
+<div class="tip" id="tip"></div>
+
+<script>
+(function(){
+"use strict";
+
+var PATIENTS = [{"id":1,"zone":"Resuscitation","arrival":7,"peak":false,"regWait":3,"regComplete":10,"docWait":7,"docStart":17,"los":55,"departure":62,"disposition":"Admitted"},{"id":2,"zone":"Priority 3","arrival":42,"peak":false,"regWait":7,"regComplete":49,"docWait":55,"docStart":104,"los":106,"departure":148,"disposition":"Discharged"},{"id":3,"zone":"Priority 3","arrival":57,"peak":false,"regWait":9,"regComplete":66,"docWait":64,"docStart":130,"los":129,"departure":186,"disposition":"Discharged"},{"id":4,"zone":"Priority 3","arrival":123,"peak":false,"regWait":3,"regComplete":126,"docWait":26,"docStart":152,"los":44,"departure":167,"disposition":"Admitted"},{"id":5,"zone":"Priority 3","arrival":133,"peak":false,"regWait":4,"regComplete":137,"docWait":31,"docStart":168,"los":48,"departure":181,"disposition":"Discharged"},{"id":6,"zone":"Priority 3","arrival":138,"peak":false,"regWait":3,"regComplete":141,"docWait":25,"docStart":166,"los":43,"departure":181,"disposition":"Discharged"},{"id":7,"zone":"Priority 3","arrival":140,"peak":false,"regWait":4,"regComplete":144,"docWait":28,"docStart":172,"los":45,"departure":185,"disposition":"Discharged"},{"id":8,"zone":"Priority 3","arrival":177,"peak":false,"regWait":4,"regComplete":181,"docWait":29,"docStart":210,"los":46,"departure":223,"disposition":"Discharged"},{"id":9,"zone":"Priority 3","arrival":185,"peak":false,"regWait":4,"regComplete":189,"docWait":37,"docStart":226,"los":62,"departure":247,"disposition":"Admitted"},{"id":10,"zone":"Priority 3","arrival":202,"peak":false,"regWait":3,"regComplete":205,"docWait":24,"docStart":229,"los":42,"departure":244,"disposition":"Discharged"},{"id":11,"zone":"Priority 3","arrival":209,"peak":false,"regWait":4,"regComplete":213,"docWait":30,"docStart":243,"los":47,"departure":256,"disposition":"Discharged"},{"id":12,"zone":"Priority 3","arrival":214,"peak":false,"regWait":5,"regComplete":219,"docWait":43,"docStart":262,"los":75,"departure":289,"disposition":"Discharged"},{"id":13,"zone":"Priority 3","arrival":221,"peak":false,"regWait":2,"regComplete":223,"docWait":20,"docStart":243,"los":39,"departure":260,"disposition":"Discharged"},{"id":14,"zone":"Priority 3","arrival":225,"peak":false,"regWait":4,"regComplete":229,"docWait":29,"docStart":258,"los":46,"departure":271,"disposition":"Discharged"},{"id":15,"zone":"Resuscitation","arrival":228,"peak":false,"regWait":5,"regComplete":233,"docWait":16,"docStart":249,"los":77,"departure":305,"disposition":"Discharged"},{"id":16,"zone":"Priority 3","arrival":268,"peak":false,"regWait":5,"regComplete":273,"docWait":39,"docStart":312,"los":67,"departure":335,"disposition":"Discharged"},{"id":17,"zone":"Priority 3","arrival":286,"peak":false,"regWait":4,"regComplete":290,"docWait":34,"docStart":324,"los":55,"departure":341,"disposition":"Discharged"},{"id":18,"zone":"Priority 3","arrival":289,"peak":false,"regWait":8,"regComplete":297,"docWait":60,"docStart":357,"los":120,"departure":409,"disposition":"Admitted"},{"id":19,"zone":"Priority 3","arrival":291,"peak":false,"regWait":2,"regComplete":293,"docWait":18,"docStart":311,"los":37,"departure":328,"disposition":"Discharged"},{"id":20,"zone":"Priority 3","arrival":309,"peak":false,"regWait":4,"regComplete":313,"docWait":31,"docStart":344,"los":48,"departure":357,"disposition":"Discharged"},{"id":21,"zone":"Priority 3","arrival":315,"peak":false,"regWait":6,"regComplete":321,"docWait":52,"docStart":373,"los":97,"departure":412,"disposition":"Discharged"},{"id":22,"zone":"Priority 3","arrival":321,"peak":false,"regWait":7,"regComplete":328,"docWait":57,"docStart":385,"los":111,"departure":432,"disposition":"Discharged"},{"id":23,"zone":"Resuscitation","arrival":332,"peak":false,"regWait":3,"regComplete":335,"docWait":7,"docStart":342,"los":56,"departure":388,"disposition":"Discharged"},{"id":24,"zone":"Priority 3","arrival":335,"peak":false,"regWait":3,"regComplete":338,"docWait":25,"docStart":363,"los":43,"departure":378,"disposition":"Discharged"},{"id":25,"zone":"Priority 3","arrival":336,"peak":false,"regWait":4,"regComplete":340,"docWait":35,"docStart":375,"los":58,"departure":394,"disposition":"Discharged"},{"id":26,"zone":"Resuscitation","arrival":352,"peak":false,"regWait":3,"regComplete":355,"docWait":8,"docStart":363,"los":60,"departure":412,"disposition":"Discharged"},{"id":27,"zone":"Priority 3","arrival":354,"peak":false,"regWait":2,"regComplete":356,"docWait":21,"docStart":377,"los":39,"departure":393,"disposition":"Discharged"},{"id":28,"zone":"Priority 3","arrival":355,"peak":false,"regWait":4,"regComplete":359,"docWait":33,"docStart":392,"los":52,"departure":407,"disposition":"Discharged"},{"id":29,"zone":"Priority 3","arrival":356,"peak":false,"regWait":4,"regComplete":360,"docWait":31,"docStart":391,"los":48,"departure":404,"disposition":"Admitted"},{"id":30,"zone":"Resuscitation","arrival":388,"peak":false,"regWait":3,"regComplete":391,"docWait":8,"docStart":399,"los":62,"departure":450,"disposition":"Discharged"},{"id":31,"zone":"Resuscitation","arrival":393,"peak":false,"regWait":4,"regComplete":397,"docWait":11,"docStart":408,"los":67,"departure":460,"disposition":"Admitted"},{"id":32,"zone":"Resuscitation","arrival":404,"peak":false,"regWait":4,"regComplete":408,"docWait":8,"docStart":416,"los":62,"departure":466,"disposition":"Discharged"},{"id":33,"zone":"Priority 3","arrival":414,"peak":false,"regWait":4,"regComplete":418,"docWait":28,"docStart":446,"los":46,"departure":460,"disposition":"Discharged"},{"id":34,"zone":"Priority 3","arrival":428,"peak":false,"regWait":5,"regComplete":433,"docWait":47,"docStart":480,"los":87,"departure":515,"disposition":"Discharged"},{"id":35,"zone":"Resuscitation","arrival":430,"peak":false,"regWait":3,"regComplete":433,"docWait":8,"docStart":441,"los":58,"departure":488,"disposition":"Discharged"},{"id":36,"zone":"Resuscitation","arrival":437,"peak":false,"regWait":2,"regComplete":439,"docWait":7,"docStart":446,"los":51,"departure":488,"disposition":"Admitted"},{"id":37,"zone":"Priority 3","arrival":463,"peak":false,"regWait":3,"regComplete":466,"docWait":23,"docStart":489,"los":41,"departure":504,"disposition":"Discharged"},{"id":38,"zone":"Resuscitation","arrival":477,"peak":false,"regWait":4,"regComplete":481,"docWait":9,"docStart":490,"los":65,"departure":542,"disposition":"Admitted"},{"id":39,"zone":"Priority 3","arrival":487,"peak":false,"regWait":10,"regComplete":497,"docWait":66,"docStart":563,"los":134,"departure":621,"disposition":"Discharged"},{"id":40,"zone":"Priority 3","arrival":495,"peak":false,"regWait":5,"regComplete":500,"docWait":50,"docStart":550,"los":93,"departure":588,"disposition":"Discharged"},{"id":41,"zone":"Resuscitation","arrival":499,"peak":false,"regWait":4,"regComplete":503,"docWait":12,"docStart":515,"los":70,"departure":569,"disposition":"Admitted"},{"id":42,"zone":"Priority 3","arrival":516,"peak":false,"regWait":3,"regComplete":519,"docWait":25,"docStart":544,"los":43,"departure":559,"disposition":"Discharged"},{"id":43,"zone":"Resuscitation","arrival":538,"peak":false,"regWait":6,"regComplete":544,"docWait":23,"docStart":567,"los":107,"departure":645,"disposition":"Discharged"},{"id":44,"zone":"Priority 3","arrival":539,"peak":false,"regWait":5,"regComplete":544,"docWait":40,"docStart":584,"los":68,"departure":607,"disposition":"Discharged"},{"id":45,"zone":"Priority 3","arrival":542,"peak":false,"regWait":2,"regComplete":544,"docWait":18,"docStart":562,"los":37,"departure":579,"disposition":"Admitted"},{"id":46,"zone":"Priority 3","arrival":547,"peak":false,"regWait":2,"regComplete":549,"docWait":19,"docStart":568,"los":38,"departure":585,"disposition":"Discharged"},{"id":47,"zone":"Priority 3","arrival":556,"peak":false,"regWait":10,"regComplete":566,"docWait":67,"docStart":633,"los":138,"departure":694,"disposition":"Admitted"},{"id":48,"zone":"Priority 3","arrival":557,"peak":false,"regWait":3,"regComplete":560,"docWait":23,"docStart":583,"los":41,"departure":598,"disposition":"Discharged"},{"id":49,"zone":"Resuscitation","arrival":557,"peak":false,"regWait":9,"regComplete":566,"docWait":26,"docStart":592,"los":120,"departure":677,"disposition":"Admitted"},{"id":50,"zone":"Priority 3","arrival":564,"peak":false,"regWait":4,"regComplete":568,"docWait":38,"docStart":606,"los":64,"departure":628,"disposition":"Discharged"},{"id":51,"zone":"Resuscitation","arrival":578,"peak":false,"regWait":5,"regComplete":583,"docWait":18,"docStart":601,"los":82,"departure":660,"disposition":"Admitted"},{"id":52,"zone":"Priority 3","arrival":618,"peak":false,"regWait":3,"regComplete":621,"docWait":26,"docStart":647,"los":44,"departure":662,"disposition":"Discharged"},{"id":53,"zone":"Priority 3","arrival":623,"peak":false,"regWait":2,"regComplete":625,"docWait":19,"docStart":644,"los":38,"departure":661,"disposition":"Discharged"},{"id":54,"zone":"Priority 3","arrival":653,"peak":false,"regWait":3,"regComplete":656,"docWait":21,"docStart":677,"los":40,"departure":693,"disposition":"Discharged"},{"id":55,"zone":"Resuscitation","arrival":660,"peak":false,"regWait":6,"regComplete":666,"docWait":21,"docStart":687,"los":95,"departure":755,"disposition":"Discharged"},{"id":56,"zone":"Priority 3","arrival":681,"peak":false,"regWait":5,"regComplete":686,"docWait":48,"docStart":734,"los":88,"departure":769,"disposition":"Discharged"},{"id":57,"zone":"Priority 3","arrival":683,"peak":false,"regWait":3,"regComplete":686,"docWait":22,"docStart":708,"los":40,"departure":723,"disposition":"Discharged"},{"id":58,"zone":"Priority 3","arrival":707,"peak":false,"regWait":4,"regComplete":711,"docWait":35,"docStart":746,"los":57,"departure":764,"disposition":"Discharged"},{"id":59,"zone":"Priority 3","arrival":729,"peak":false,"regWait":5,"regComplete":734,"docWait":41,"docStart":775,"los":72,"departure":801,"disposition":"Discharged"},{"id":60,"zone":"Resuscitation","arrival":764,"peak":false,"regWait":2,"regComplete":766,"docWait":6,"docStart":772,"los":49,"departure":813,"disposition":"Discharged"},{"id":61,"zone":"Resuscitation","arrival":772,"peak":false,"regWait":5,"regComplete":777,"docWait":17,"docStart":794,"los":80,"departure":852,"disposition":"Discharged"},{"id":62,"zone":"Priority 3","arrival":797,"peak":false,"regWait":3,"regComplete":800,"docWait":22,"docStart":822,"los":41,"departure":838,"disposition":"Discharged"},{"id":63,"zone":"Priority 3","arrival":797,"peak":false,"regWait":4,"regComplete":801,"docWait":38,"docStart":839,"los":65,"departure":862,"disposition":"Discharged"},{"id":64,"zone":"Resuscitation","arrival":805,"peak":false,"regWait":4,"regComplete":809,"docWait":13,"docStart":822,"los":72,"departure":877,"disposition":"Discharged"},{"id":65,"zone":"Resuscitation","arrival":836,"peak":false,"regWait":2,"regComplete":838,"docWait":6,"docStart":844,"los":47,"departure":883,"disposition":"Admitted"},{"id":66,"zone":"Resuscitation","arrival":841,"peak":false,"regWait":3,"regComplete":844,"docWait":7,"docStart":851,"los":53,"departure":894,"disposition":"Admitted"},{"id":67,"zone":"Priority 3","arrival":841,"peak":false,"regWait":8,"regComplete":849,"docWait":62,"docStart":911,"los":125,"departure":966,"disposition":"Discharged"},{"id":68,"zone":"Priority 3","arrival":880,"peak":false,"regWait":4,"regComplete":884,"docWait":36,"docStart":920,"los":61,"departure":941,"disposition":"Discharged"},{"id":69,"zone":"Priority 3","arrival":884,"peak":false,"regWait":5,"regComplete":889,"docWait":43,"docStart":932,"los":77,"departure":961,"disposition":"Discharged"},{"id":70,"zone":"Priority 3","arrival":902,"peak":false,"regWait":4,"regComplete":906,"docWait":32,"docStart":938,"los":51,"departure":953,"disposition":"Discharged"},{"id":71,"zone":"Priority 3","arrival":959,"peak":false,"regWait":5,"regComplete":964,"docWait":41,"docStart":1005,"los":71,"departure":1030,"disposition":"Discharged"},{"id":72,"zone":"Priority 3","arrival":966,"peak":false,"regWait":4,"regComplete":970,"docWait":30,"docStart":1000,"los":47,"departure":1013,"disposition":"Discharged"},{"id":73,"zone":"Priority 3","arrival":975,"peak":false,"regWait":5,"regComplete":980,"docWait":42,"docStart":1022,"los":74,"departure":1049,"disposition":"Discharged"},{"id":74,"zone":"Priority 3","arrival":994,"peak":false,"regWait":4,"regComplete":998,"docWait":27,"docStart":1025,"los":45,"departure":1039,"disposition":"Discharged"},{"id":75,"zone":"Priority 3","arrival":1004,"peak":false,"regWait":5,"regComplete":1009,"docWait":44,"docStart":1053,"los":79,"departure":1083,"disposition":"Discharged"},{"id":76,"zone":"Priority 3","arrival":1011,"peak":false,"regWait":5,"regComplete":1016,"docWait":45,"docStart":1061,"los":81,"departure":1092,"disposition":"Discharged"},{"id":77,"zone":"Resuscitation","arrival":1017,"peak":false,"regWait":5,"regComplete":1022,"docWait":14,"docStart":1036,"los":75,"departure":1092,"disposition":"Admitted"},{"id":78,"zone":"Priority 3","arrival":1043,"peak":false,"regWait":5,"regComplete":1048,"docWait":46,"docStart":1094,"los":82,"departure":1125,"disposition":"Discharged"},{"id":79,"zone":"Priority 3","arrival":1047,"peak":false,"regWait":4,"regComplete":1051,"docWait":33,"docStart":1084,"los":54,"departure":1101,"disposition":"Discharged"},{"id":80,"zone":"Priority 3","arrival":1048,"peak":false,"regWait":5,"regComplete":1053,"docWait":40,"docStart":1093,"los":69,"departure":1117,"disposition":"Discharged"},{"id":81,"zone":"Priority 3","arrival":1059,"peak":false,"regWait":5,"regComplete":1064,"docWait":47,"docStart":1111,"los":85,"departure":1144,"disposition":"Discharged"},{"id":82,"zone":"Priority 3","arrival":1086,"peak":false,"regWait":5,"regComplete":1091,"docWait":46,"docStart":1137,"los":84,"departure":1170,"disposition":"Discharged"},{"id":83,"zone":"Priority 3","arrival":1115,"peak":false,"regWait":2,"regComplete":1117,"docWait":20,"docStart":1137,"los":39,"departure":1154,"disposition":"Discharged"},{"id":84,"zone":"Priority 3","arrival":1176,"peak":false,"regWait":5,"regComplete":1181,"docWait":44,"docStart":1225,"los":78,"departure":1254,"disposition":"Discharged"},{"id":85,"zone":"Priority 3","arrival":1186,"peak":false,"regWait":4,"regComplete":1190,"docWait":36,"docStart":1226,"los":59,"departure":1245,"disposition":"Discharged"},{"id":86,"zone":"Priority 3","arrival":1191,"peak":false,"regWait":7,"regComplete":1198,"docWait":53,"docStart":1251,"los":102,"departure":1293,"disposition":"Discharged"},{"id":87,"zone":"Resuscitation","arrival":1200,"peak":true,"regWait":23,"regComplete":1223,"docWait":45,"docStart":1268,"los":209,"departure":1409,"disposition":"Discharged"},{"id":88,"zone":"Priority 3","arrival":1204,"peak":true,"regWait":14,"regComplete":1218,"docWait":87,"docStart":1305,"los":189,"departure":1393,"disposition":"Discharged"},{"id":89,"zone":"Priority 3","arrival":1204,"peak":true,"regWait":17,"regComplete":1221,"docWait":97,"docStart":1318,"los":216,"departure":1420,"disposition":"Discharged"},{"id":90,"zone":"Priority 3","arrival":1205,"peak":true,"regWait":25,"regComplete":1230,"docWait":129,"docStart":1359,"los":298,"departure":1503,"disposition":"Discharged"},{"id":91,"zone":"Priority 3","arrival":1208,"peak":true,"regWait":21,"regComplete":1229,"docWait":117,"docStart":1346,"los":266,"departure":1474,"disposition":"Discharged"},{"id":92,"zone":"Priority 3","arrival":1213,"peak":true,"regWait":19,"regComplete":1232,"docWait":104,"docStart":1336,"los":234,"departure":1447,"disposition":"Discharged"},{"id":93,"zone":"Priority 3","arrival":1232,"peak":true,"regWait":28,"regComplete":1260,"docWait":138,"docStart":1398,"los":321,"departure":1553,"disposition":"Discharged"},{"id":94,"zone":"Resuscitation","arrival":1238,"peak":true,"regWait":30,"regComplete":1268,"docWait":58,"docStart":1326,"los":272,"departure":1510,"disposition":"Discharged"},{"id":95,"zone":"Priority 3","arrival":1239,"peak":true,"regWait":11,"regComplete":1250,"docWait":74,"docStart":1324,"los":157,"departure":1396,"disposition":"Discharged"},{"id":96,"zone":"Priority 3","arrival":1245,"peak":true,"regWait":25,"regComplete":1270,"docWait":127,"docStart":1397,"los":294,"departure":1539,"disposition":"Discharged"},{"id":97,"zone":"Resuscitation","arrival":1247,"peak":true,"regWait":18,"regComplete":1265,"docWait":37,"docStart":1302,"los":171,"departure":1418,"disposition":"Admitted"},{"id":98,"zone":"Priority 3","arrival":1247,"peak":true,"regWait":16,"regComplete":1263,"docWait":94,"docStart":1357,"los":207,"departure":1454,"disposition":"Discharged"},{"id":99,"zone":"Priority 3","arrival":1250,"peak":true,"regWait":40,"regComplete":1290,"docWait":172,"docStart":1462,"los":400,"departure":1650,"disposition":"Discharged"},{"id":100,"zone":"Priority 3","arrival":1250,"peak":true,"regWait":27,"regComplete":1277,"docWait":136,"docStart":1413,"los":316,"departure":1566,"disposition":"Admitted"},{"id":101,"zone":"Priority 3","arrival":1251,"peak":true,"regWait":23,"regComplete":1274,"docWait":124,"docStart":1398,"los":284,"departure":1535,"disposition":"Discharged"},{"id":102,"zone":"Priority 3","arrival":1252,"peak":true,"regWait":20,"regComplete":1272,"docWait":110,"docStart":1382,"los":248,"departure":1500,"disposition":"Discharged"},{"id":103,"zone":"Priority 3","arrival":1255,"peak":true,"regWait":28,"regComplete":1283,"docWait":138,"docStart":1421,"los":321,"departure":1576,"disposition":"Discharged"},{"id":104,"zone":"Resuscitation","arrival":1260,"peak":true,"regWait":13,"regComplete":1273,"docWait":31,"docStart":1304,"los":145,"departure":1405,"disposition":"Discharged"},{"id":105,"zone":"Priority 3","arrival":1260,"peak":true,"regWait":19,"regComplete":1279,"docWait":106,"docStart":1385,"los":239,"departure":1499,"disposition":"Discharged"},{"id":106,"zone":"Resuscitation","arrival":1263,"peak":true,"regWait":17,"regComplete":1280,"docWait":34,"docStart":1314,"los":158,"departure":1421,"disposition":"Discharged"},{"id":107,"zone":"Priority 3","arrival":1263,"peak":true,"regWait":36,"regComplete":1299,"docWait":163,"docStart":1462,"los":380,"departure":1643,"disposition":"Discharged"},{"id":108,"zone":"Priority 3","arrival":1266,"peak":true,"regWait":21,"regComplete":1287,"docWait":113,"docStart":1400,"los":257,"departure":1523,"disposition":"Discharged"},{"id":109,"zone":"Priority 3","arrival":1272,"peak":true,"regWait":24,"regComplete":1296,"docWait":126,"docStart":1422,"los":289,"departure":1561,"disposition":"Discharged"},{"id":110,"zone":"Priority 3","arrival":1272,"peak":true,"regWait":26,"regComplete":1298,"docWait":133,"docStart":1431,"los":307,"departure":1579,"disposition":"Discharged"},{"id":111,"zone":"Resuscitation","arrival":1274,"peak":true,"regWait":12,"regComplete":1286,"docWait":29,"docStart":1315,"los":133,"departure":1407,"disposition":"Discharged"},{"id":112,"zone":"Priority 3","arrival":1275,"peak":true,"regWait":20,"regComplete":1295,"docWait":112,"docStart":1407,"los":252,"departure":1527,"disposition":"Discharged"},{"id":113,"zone":"Resuscitation","arrival":1276,"peak":true,"regWait":22,"regComplete":1298,"docWait":42,"docStart":1340,"los":196,"departure":1472,"disposition":"Discharged"},{"id":114,"zone":"Priority 3","arrival":1278,"peak":true,"regWait":18,"regComplete":1296,"docWait":103,"docStart":1399,"los":230,"departure":1508,"disposition":"Discharged"},{"id":115,"zone":"Resuscitation","arrival":1280,"peak":true,"regWait":24,"regComplete":1304,"docWait":47,"docStart":1351,"los":221,"departure":1501,"disposition":"Discharged"},{"id":116,"zone":"Resuscitation","arrival":1287,"peak":true,"regWait":34,"regComplete":1321,"docWait":58,"docStart":1379,"los":272,"departure":1559,"disposition":"Discharged"},{"id":117,"zone":"Priority 3","arrival":1291,"peak":true,"regWait":15,"regComplete":1306,"docWait":89,"docStart":1395,"los":193,"departure":1484,"disposition":"Discharged"},{"id":118,"zone":"Priority 3","arrival":1295,"peak":true,"regWait":16,"regComplete":1311,"docWait":96,"docStart":1407,"los":211,"departure":1506,"disposition":"Admitted"},{"id":119,"zone":"Priority 3","arrival":1298,"peak":true,"regWait":11,"regComplete":1309,"docWait":73,"docStart":1382,"los":152,"departure":1450,"disposition":"Discharged"},{"id":120,"zone":"Priority 3","arrival":1306,"peak":true,"regWait":15,"regComplete":1321,"docWait":92,"docStart":1413,"los":202,"departure":1508,"disposition":"Discharged"},{"id":121,"zone":"Priority 3","arrival":1307,"peak":true,"regWait":13,"regComplete":1320,"docWait":82,"docStart":1402,"los":175,"departure":1482,"disposition":"Discharged"},{"id":122,"zone":"Priority 3","arrival":1308,"peak":true,"regWait":26,"regComplete":1334,"docWait":134,"docStart":1468,"los":312,"departure":1620,"disposition":"Discharged"},{"id":123,"zone":"Priority 3","arrival":1308,"peak":true,"regWait":11,"regComplete":1319,"docWait":71,"docStart":1390,"los":147,"departure":1455,"disposition":"Discharged"},{"id":124,"zone":"Priority 3","arrival":1314,"peak":true,"regWait":23,"regComplete":1337,"docWait":122,"docStart":1459,"los":280,"departure":1594,"disposition":"Discharged"},{"id":125,"zone":"Priority 3","arrival":1317,"peak":true,"regWait":10,"regComplete":1327,"docWait":69,"docStart":1396,"los":143,"departure":1460,"disposition":"Admitted"},{"id":126,"zone":"Priority 3","arrival":1323,"peak":true,"regWait":15,"regComplete":1338,"docWait":90,"docStart":1428,"los":198,"departure":1521,"disposition":"Discharged"},{"id":127,"zone":"Priority 3","arrival":1324,"peak":true,"regWait":18,"regComplete":1342,"docWait":101,"docStart":1443,"los":225,"departure":1549,"disposition":"Discharged"},{"id":128,"zone":"Resuscitation","arrival":1325,"peak":true,"regWait":20,"regComplete":1345,"docWait":39,"docStart":1384,"los":183,"departure":1508,"disposition":"Admitted"},{"id":129,"zone":"Resuscitation","arrival":1326,"peak":true,"regWait":38,"regComplete":1364,"docWait":78,"docStart":1442,"los":360,"departure":1686,"disposition":"Discharged"},{"id":130,"zone":"Priority 3","arrival":1327,"peak":true,"regWait":14,"regComplete":1341,"docWait":85,"docStart":1426,"los":184,"departure":1511,"disposition":"Discharged"},{"id":131,"zone":"Resuscitation","arrival":1328,"peak":true,"regWait":27,"regComplete":1355,"docWait":55,"docStart":1410,"los":259,"departure":1587,"disposition":"Admitted"},{"id":132,"zone":"Resuscitation","arrival":1335,"peak":true,"regWait":25,"regComplete":1360,"docWait":50,"docStart":1410,"los":234,"departure":1569,"disposition":"Admitted"},{"id":133,"zone":"Priority 3","arrival":1342,"peak":true,"regWait":22,"regComplete":1364,"docWait":120,"docStart":1484,"los":275,"departure":1617,"disposition":"Discharged"},{"id":134,"zone":"Priority 3","arrival":1347,"peak":true,"regWait":17,"regComplete":1364,"docWait":99,"docStart":1463,"los":220,"departure":1567,"disposition":"Discharged"},{"id":135,"zone":"Priority 3","arrival":1347,"peak":true,"regWait":32,"regComplete":1379,"docWait":155,"docStart":1534,"los":361,"departure":1708,"disposition":"Admitted"},{"id":136,"zone":"Priority 3","arrival":1347,"peak":true,"regWait":14,"regComplete":1361,"docWait":83,"docStart":1444,"los":179,"departure":1526,"disposition":"Discharged"},{"id":137,"zone":"Priority 3","arrival":1350,"peak":true,"regWait":26,"regComplete":1376,"docWait":131,"docStart":1507,"los":303,"departure":1653,"disposition":"Discharged"},{"id":138,"zone":"Priority 3","arrival":1353,"peak":true,"regWait":12,"regComplete":1365,"docWait":78,"docStart":1443,"los":166,"departure":1519,"disposition":"Discharged"},{"id":139,"zone":"Priority 3","arrival":1359,"peak":true,"regWait":19,"regComplete":1378,"docWait":108,"docStart":1486,"los":243,"departure":1602,"disposition":"Discharged"},{"id":140,"zone":"Priority 3","arrival":1359,"peak":true,"regWait":22,"regComplete":1381,"docWait":119,"docStart":1500,"los":271,"departure":1630,"disposition":"Discharged"},{"id":141,"zone":"Priority 3","arrival":1361,"peak":true,"regWait":21,"regComplete":1382,"docWait":115,"docStart":1497,"los":262,"departure":1623,"disposition":"Discharged"},{"id":142,"zone":"Resuscitation","arrival":1362,"peak":true,"regWait":27,"regComplete":1389,"docWait":53,"docStart":1442,"los":247,"departure":1609,"disposition":"Admitted"},{"id":143,"zone":"Priority 3","arrival":1363,"peak":true,"regWait":13,"regComplete":1376,"docWait":80,"docStart":1456,"los":170,"departure":1533,"disposition":"Discharged"},{"id":144,"zone":"Priority 3","arrival":1364,"peak":true,"regWait":42,"regComplete":1406,"docWait":180,"docStart":1586,"los":420,"departure":1784,"disposition":"Discharged"},{"id":145,"zone":"Priority 3","arrival":1365,"peak":true,"regWait":28,"regComplete":1393,"docWait":146,"docStart":1539,"los":341,"departure":1706,"disposition":"Discharged"},{"id":146,"zone":"Priority 3","arrival":1372,"peak":true,"regWait":12,"regComplete":1384,"docWait":76,"docStart":1460,"los":161,"departure":1533,"disposition":"Discharged"},{"id":147,"zone":"Priority 3","arrival":1383,"peak":false,"regWait":4,"regComplete":1387,"docWait":27,"docStart":1414,"los":44,"departure":1427,"disposition":"Discharged"},{"id":148,"zone":"Priority 3","arrival":1392,"peak":false,"regWait":8,"regComplete":1400,"docWait":59,"docStart":1459,"los":115,"departure":1507,"disposition":"Discharged"},{"id":149,"zone":"Priority 3","arrival":1406,"peak":false,"regWait":3,"regComplete":1409,"docWait":24,"docStart":1433,"los":42,"departure":1448,"disposition":"Discharged"},{"id":150,"zone":"Priority 3","arrival":1437,"peak":false,"regWait":4,"regComplete":1441,"docWait":32,"docStart":1473,"los":49,"departure":1486,"disposition":"Discharged"}];
+
+var T1 = 1800;           // timeline domain end (minutes from 00:00, day 1)
+var WALK = 2.2;          // minutes per schematic walking leg
+var CAP = { reg:6, resus:6, p3:20, doctorQ:15 };
+
+// ---- helpers -------------------------------------------------------------
+function pad2(n){ return (n<10?"0":"")+n; }
+function fmt(t){ t=Math.max(0,Math.round(t)); return pad2(Math.floor(t/60))+":"+pad2(t%60); }
+function dayLabel(t){ return t>=2880?"day 3":t>=1440?"day 2":"day 1"; }
+function clockDay(t){
+  if(t<1440) return "";
+  var hm = fmt(t-1440); return "("+hm+" next day)";
+}
+function median(a){ if(!a.length) return 0; var s=a.slice().sort(function(x,y){return x-y;}); var m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2; }
+function css(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+var C = {};
+function refreshColors(){
+  C.ink=css('--ink'); C.ink2=css('--ink-2'); C.mute=css('--ink-mute');
+  C.hair=css('--hair'); C.hairS=css('--hair-strong');
+  C.floor=css('--floor'); C.floorLine=css('--floor-line'); C.floorInact=css('--floor-inactive');
+  C.surface=css('--surface'); C.panel=css('--panel');
+  C.accent=css('--accent'); C.accentSoft=css('--accent-soft');
+  C.resus=css('--resus'); C.p3=css('--p3'); C.admit=css('--admit'); C.warn=css('--warn');
+}
+function withAlpha(hex,a){
+  hex=hex.replace('#','');
+  if(hex.length===3) hex=hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
+  var r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16);
+  return "rgba("+r+","+g+","+b+","+a+")";
+}
+function zoneColor(p){ return p.zone==="Resuscitation"?C.resus:C.p3; }
+
+// ---- floorplan model (1000 x 620) -------------------------------------
+var ZONES = [
+  {k:"wait",  label:"WAITING ROOM",  x:36, y:36, w:220, h:176, active:false},
+  {k:"triage",label:"TRIAGE",        x:272,y:36, w:150, h:100, active:false},
+  {k:"resus", label:"P1 RESUS",      x:438,y:36, w:190, h:176, active:true},
+  {k:"p2",    label:"P2 MAJORS",     x:644,y:36, w:320, h:176, active:false},
+  {k:"reg",   label:"REGISTRATION",  x:36, y:244,w:250, h:150, active:true},
+  {k:"p3",    label:"P3 AMBULATORY", x:302,y:244,w:330, h:150, active:true},
+  {k:"edtu",  label:"EDTU",          x:648,y:244,w:316, h:150, active:false},
+  {k:"imag",  label:"IMAGING / X-RAY",x:36,y:426,w:250, h:150, active:false},
+  {k:"store", label:"STORE",         x:302,y:426,w:150, h:150, active:false},
+  {k:"meds",  label:"MEDS",          x:468,y:426,w:160, h:150, active:false},
+  {k:"ward",  label:"WARD LIFT",     x:644,y:426,w:320, h:150, active:true}
+];
+function Z(k){ for(var i=0;i<ZONES.length;i++) if(ZONES[i].k===k) return ZONES[i]; }
+var A = {
+  entrance:{x:16,y:118}, exit:{x:16,y:500},
+  reg:{x:161,y:322}, regDoor:{x:161,y:250},
+  p3:{x:467,y:322}, resus:{x:533,y:130}, ward:{x:804,y:501},
+  cor1:{x:300,y:222}, cor2:{x:300,y:404}, corR:{x:533,y:222}
+};
+var ROUTES = {
+  enter:      [A.entrance,{x:120,y:118},{x:161,y:150},A.regDoor],
+  reg2p3:     [A.reg,A.cor1,{x:467,y:270},A.p3],
+  reg2resus:  [A.reg,A.cor1,A.corR,A.resus],
+  p32exit:    [A.p3,{x:300,y:360},A.cor2,A.exit],
+  resus2exit: [A.resus,A.corR,A.cor2,A.exit],
+  p32ward:    [A.p3,{x:467,y:404},{x:650,y:452},A.ward],
+  resus2ward: [A.resus,A.corR,{x:650,y:300},{x:700,y:452},A.ward]
+};
+function lerpPath(pts,u){
+  u=Math.max(0,Math.min(1,u));
+  var segs=[],tot=0,i;
+  for(i=1;i<pts.length;i++){ var d=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y); segs.push(d); tot+=d; }
+  var target=u*tot, acc=0;
+  for(i=0;i<segs.length;i++){
+    if(acc+segs[i]>=target || i===segs.length-1){
+      var lu=segs[i]? (target-acc)/segs[i] : 0;
+      return {x:pts[i].x+(pts[i+1].x-pts[i].x)*lu, y:pts[i].y+(pts[i+1].y-pts[i].y)*lu};
+    }
+    acc+=segs[i];
+  }
+  return pts[pts.length-1];
+}
+
+// ---- per-patient phase ------------------------------------------------
+function phaseAt(p,t){
+  if(t < p.arrival) return {s:"pre"};
+  if(t < p.regComplete){
+    if(t < p.arrival+WALK) return {s:"walk",route:"enter",u:(t-p.arrival)/WALK};
+    return {s:"reg"};
+  }
+  if(t < p.docStart){
+    if(t < p.regComplete+WALK) return {s:"walk",route:(p.zone==="Resuscitation"?"reg2resus":"reg2p3"),u:(t-p.regComplete)/WALK};
+    return {s:"wait"};
+  }
+  if(t < p.departure) return {s:"treat"};
+  var L = WALK*2, adm = p.disposition==="Admitted";
+  if(t < p.departure+L){
+    var rk = p.zone==="Resuscitation" ? (adm?"resus2ward":"resus2exit") : (adm?"p32ward":"p32exit");
+    return {s:"leave",route:rk,u:(t-p.departure)/L};
+  }
+  return {s:"gone"};
+}
+function slotPos(z,i){
+  var padX=15,cell=15, top=z.y+30, bottomLimit=z.y+z.h-9;
+  var cols=Math.max(1,Math.floor((z.w-2*padX)/cell));
+  var col=i%cols, row=Math.floor(i/cols);
+  var x=z.x+padX+col*cell+cell/2;
+  var y=top+cell/2+row*cell;             // fill from just under the label, downward
+  if(y>bottomLimit) y=bottomLimit-((i*5)%8);
+  return {x:x,y:y};
+}
+
+// ---- static aggregates ---------------------------------------------------
+var censusSamples=[]; var CSTEP=4;
+for(var st=0; st<=T1; st+=CSTEP){
+  var c=0; for(var pi=0;pi<PATIENTS.length;pi++){ var pp=PATIENTS[pi]; if(pp.arrival<=st && st<pp.departure) c++; }
+  censusSamples.push({t:st,c:c});
+}
+var maxCensus=0; censusSamples.forEach(function(d){ if(d.c>maxCensus) maxCensus=d.c; });
+function censusAt(t){ return censusSamples[Math.max(0,Math.min(censusSamples.length-1,Math.round(t/CSTEP)))].c; }
+
+var peakSet=PATIENTS.filter(function(p){return p.peak;});
+var offPeak=PATIENTS.filter(function(p){return !p.peak;});
+var stats={
+  admitted:PATIENTS.filter(function(p){return p.disposition==="Admitted";}).length,
+  resus:PATIENTS.filter(function(p){return p.zone==="Resuscitation";}).length,
+  docMedOff:median(offPeak.map(function(p){return p.docWait;})),
+  docMedPeak:median(peakSet.map(function(p){return p.docWait;})),
+  losMedOff:median(offPeak.map(function(p){return p.los;})),
+  losMedPeak:median(peakSet.map(function(p){return p.los;})),
+  maxLos:Math.max.apply(null,PATIENTS.map(function(p){return p.los;}))
+};
+
+// ---- chips -------------------------------------------------------------
+(function(){
+  var el=document.getElementById('chips');
+  function chip(label,val,dot){
+    var d='<div class="chip">';
+    if(dot) d+='<span class="dot" style="background:'+dot+'"></span>';
+    d+='<b>'+val+'</b> '+label+'</div>';
+    return d;
+  }
+  el.innerHTML =
+    chip('daily arrivals','150')+
+    chip('Resuscitation','35',css('--resus'))+
+    chip('Priority&nbsp;3','115',css('--p3'))+
+    chip('admitted','25',css('--admit'))+
+    chip('arrive 20:00&ndash;23:00','60 &nbsp;(40%)')+
+    chip('median doctor wait &mdash; off-peak &rarr; peak',stats.docMedOff+' &rarr; '+stats.docMedPeak+' min')+
+    chip('longest stay',stats.maxLos+' min');
+})();
+
+// ---- table -----------------------------------------------------------
+(function(){
+  var tb=document.querySelector('#tbl tbody'), rows=PATIENTS.slice().sort(function(a,b){return a.arrival-b.arrival;});
+  var h='';
+  rows.forEach(function(p){
+    h+='<tr>'+
+      '<td>'+p.id+'</td>'+
+      '<td class="'+(p.zone==="Resuscitation"?"tag-r":"tag-p")+'">'+p.zone+'</td>'+
+      '<td class="mono">'+fmt(p.arrival)+'</td>'+
+      '<td class="mono">'+p.regWait+'</td>'+
+      '<td class="mono">'+p.docWait+'</td>'+
+      '<td class="mono">'+p.los+'</td>'+
+      '<td class="mono">'+fmt(p.departure)+'</td>'+
+      '<td class="'+(p.disposition==="Admitted"?"adm":"")+'">'+p.disposition+'</td>'+
+    '</tr>';
+  });
+  tb.innerHTML=h;
+})();
+
+// ---- meters / readouts scaffolding ----------------------------------
+var meterDefs=[
+  {k:"reg",   label:"Registration",       cap:CAP.reg},
+  {k:"resus", label:"P1 Resus (in zone)", cap:CAP.resus},
+  {k:"p3",    label:"P3 Ambulatory (in zone)", cap:CAP.p3},
+  {k:"docQ",  label:"Waiting for a doctor", cap:CAP.doctorQ}
+];
+(function(){
+  var m=document.getElementById('meters');
+  m.innerHTML=meterDefs.map(function(d){
+    return '<div class="meter" data-k="'+d.k+'">'+
+      '<div class="row1"><span>'+d.label+'</span><span class="v"><b>0</b> / '+(d.k==="docQ"?"~"+d.cap:d.cap)+'</span></div>'+
+      '<div class="track"><div class="fill" style="width:0%"></div></div></div>';
+  }).join('');
+  var r=document.getElementById('readouts');
+  r.innerHTML=
+    '<div class="ro"><div class="k">In department</div><div class="val" id="ro-dept">0</div></div>'+
+    '<div class="ro"><div class="k">Seen a doctor</div><div class="val" id="ro-seen">0</div></div>'+
+    '<div class="ro"><div class="k">Longest wait now</div><div class="val" id="ro-wait">&ndash;</div></div>'+
+    '<div class="ro"><div class="k">Left the ED</div><div class="val" id="ro-left">0</div></div>';
+})();
+
+// ---- canvases -------------------------------------------------------
+var floor=document.getElementById('floor'), fctx=floor.getContext('2d');
+var scrub=document.getElementById('scrub'), sctx=scrub.getContext('2d');
+var gantt=document.getElementById('gantt'), gctx=gantt.getContext('2d');
+var ganttRows=PATIENTS.slice().sort(function(a,b){return a.arrival-b.arrival;});
+var dims={};
+function fit(cv){
+  var r=cv.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
+  cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr);
+  var ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {w:r.width,h:r.height};
+}
+function fitAll(){
+  dims.floor=fit(floor);
+  dims.scrub=fit(scrub);
+  dims.gantt=fit(gantt);
+}
+
+// ---- floorplan render ---------------------------------------------
+function drawFloor(){
+  var d=dims.floor; if(!d) return;
+  var sx=d.w/1000, sy=d.h/620, S=Math.min(sx,sy);
+  var ox=(d.w-1000*S)/2, oy=(d.h-620*S)/2;
+  fctx.clearRect(0,0,d.w,d.h);
+  fctx.save(); fctx.translate(ox,oy); fctx.scale(S,S);
+
+  // outer shell
+  fctx.fillStyle=C.floor;
+  fctx.fillRect(16,16,968,576);
+  fctx.strokeStyle=C.floorLine; fctx.lineWidth=2;
+  fctx.strokeRect(16,16,968,576);
+
+  // zones
+  fctx.font='600 11px "IBM Plex Sans",sans-serif';
+  fctx.textBaseline='top';
+  ZONES.forEach(function(z){
+    fctx.fillStyle = z.active ? C.surface : C.floorInact;
+    fctx.fillRect(z.x,z.y,z.w,z.h);
+    fctx.strokeStyle = z.active ? C.hairS : C.floorLine;
+    fctx.lineWidth = z.active ? 1.6 : 1;
+    fctx.strokeRect(z.x,z.y,z.w,z.h);
+    fctx.fillStyle = z.active ? C.ink2 : C.mute;
+    fctx.fillText(z.label, z.x+10, z.y+9);
+  });
+
+  // doors
+  fctx.fillStyle=C.accent;
+  fctx.fillRect(12,A.entrance.y-16,8,32);
+  fctx.fillRect(12,A.exit.y-16,8,32);
+  fctx.fillStyle=C.mute;
+  fctx.font='500 9px "IBM Plex Sans",sans-serif';
+  fctx.fillText('ARRIVE',24,A.entrance.y-4);
+  fctx.fillText('DISCHARGE',24,A.exit.y-4);
+
+  // build phase list
+  var t=state.t, present=[];
+  for(var i=0;i<PATIENTS.length;i++){
+    var p=PATIENTS[i], ph=phaseAt(p,t);
+    if(ph.s==="pre"||ph.s==="gone") continue;
+    present.push({p:p,ph:ph});
+  }
+  // pack zone occupants
+  var buckets={reg:[],resus:[],p3:[]};
+  present.forEach(function(x){
+    if(x.ph.s==="reg") buckets.reg.push(x);
+    else if(x.ph.s==="wait"||x.ph.s==="treat"){
+      (x.p.zone==="Resuscitation"?buckets.resus:buckets.p3).push(x);
+    }
+  });
+  var slotOf={};
+  ["reg","resus","p3"].forEach(function(bk){
+    var zone = bk==="reg"?Z("reg"):(bk==="resus"?Z("resus"):Z("p3"));
+    buckets[bk].sort(function(a,b){ return a.p.arrival-b.p.arrival; });
+    buckets[bk].forEach(function(x,idx){ slotOf[x.p.id]=slotPos(zone,idx); });
+  });
+
+  var counts={reg:buckets.reg.length,resus:0,p3:0,docQ:0,seen:0};
+  hitList=[];
+  var pulse=reduceMotion?1:(0.6+0.4*Math.sin(Date.now()/380));
+
+  present.forEach(function(x){
+    var p=x.p, ph=x.ph, pos;
+    if(ph.s==="walk"||ph.s==="leave") pos=lerpPath(ROUTES[ph.route],ph.u);
+    else pos=slotOf[p.id]||A.reg;
+
+    if(ph.s==="wait"){ counts.docQ++; (p.zone==="Resuscitation"?counts.resus++:counts.p3++); }
+    else if(ph.s==="treat"){ counts.seen++; (p.zone==="Resuscitation"?counts.resus++:counts.p3++); }
+
+    var col = ph.s==="reg" ? C.mute : zoneColor(p);
+    var a = ph.s==="wait" ? pulse : 1;
+    var isResus = p.zone==="Resuscitation";
+    var rad = ph.s==="reg"?3.4:4.3;
+
+    fctx.globalAlpha=a;
+    fctx.fillStyle=col;
+    fctx.beginPath();
+    if(isResus && ph.s!=="reg"){
+      fctx.moveTo(pos.x,pos.y-rad-0.6); fctx.lineTo(pos.x+rad+0.6,pos.y);
+      fctx.lineTo(pos.x,pos.y+rad+0.6); fctx.lineTo(pos.x-rad-0.6,pos.y); fctx.closePath();
+    } else {
+      fctx.arc(pos.x,pos.y,rad,0,7);
+    }
+    fctx.fill();
+    fctx.globalAlpha=1;
+    if(p.disposition==="Admitted" && (ph.s==="treat"||ph.s==="leave")){
+      fctx.strokeStyle=C.admit; fctx.lineWidth=1.6;
+      fctx.beginPath(); fctx.arc(pos.x,pos.y,rad+2.6,0,7); fctx.stroke();
+    }
+    hitList.push({x:ox+(pos.x)*S, y:oy+(pos.y)*S, p:p, ph:ph});
+  });
+
+  // zone occupancy tags (top-right of each active zone)
+  function tag(zk,n,cap){
+    var z=Z(zk), over=n>cap;
+    fctx.font='600 10px "IBM Plex Mono",monospace';
+    fctx.textAlign='right'; fctx.textBaseline='top';
+    fctx.fillStyle= over?C.warn:C.mute;
+    fctx.fillText(n+" / "+cap, z.x+z.w-9, z.y+9);
+    fctx.textAlign='left';
+  }
+  tag("reg",counts.reg,CAP.reg);
+  tag("resus",counts.resus,CAP.resus);
+  tag("p3",counts.p3,CAP.p3);
+
+  fctx.restore();
+
+  updatePanel(counts, present);
+}
+
+// ---- side panel update ------------------------------------------
+function updatePanel(counts, present){
+  var t=state.t;
+  document.getElementById('clock').textContent=fmt(t);
+  document.getElementById('clock-day').textContent=clockDay(t);
+
+  var vals={reg:counts.reg,resus:counts.resus,p3:counts.p3,docQ:counts.docQ};
+  meterDefs.forEach(function(d){
+    var node=document.querySelector('.meter[data-k="'+d.k+'"]');
+    var n=vals[d.k], over=n>=d.cap;
+    node.classList.toggle('over',over && d.k!=="docQ" ? n>d.cap : (d.k==="docQ" && n>d.cap));
+    node.querySelector('.row1 b').textContent=n;
+    node.querySelector('.fill').style.width=Math.min(100,100*n/d.cap)+'%';
+  });
+
+  var badge=document.getElementById('floor-badge');
+  if(counts.docQ>CAP.doctorQ){ badge.classList.add('on'); document.getElementById('badge-n').textContent=counts.docQ; }
+  else badge.classList.remove('on');
+
+  var inDept=censusAt(t);
+  document.getElementById('ro-dept').textContent=inDept;
+  document.getElementById('ro-seen').textContent=counts.seen;
+  document.getElementById('ro-left').textContent=PATIENTS.filter(function(p){return p.departure<=t;}).length;
+
+  var waiters=present.filter(function(x){return x.ph.s==="wait";})
+    .map(function(x){return {id:x.p.id, w:t-x.p.regComplete};})
+    .sort(function(a,b){return b.w-a.w;});
+  var ro=document.getElementById('ro-wait');
+  if(waiters.length) ro.innerHTML=Math.round(waiters[0].w)+'<small> min &middot; #'+waiters[0].id+'</small>';
+  else ro.textContent='–';
+
+  document.getElementById('census-now').textContent=
+    fmt(t)+" · "+inDept+" in the department · peak of the day "+maxCensus;
+}
+
+// ---- scrubber (census curve) ---------------------------------------
+function drawScrub(){
+  var d=dims.scrub; if(!d) return;
+  var w=d.w,h=d.h, padB=16, padT=8;
+  sctx.clearRect(0,0,w,h);
+  var X=function(t){ return t/T1*w; };
+  var Y=function(c){ return h-padB-(c/(maxCensus*1.08))*(h-padB-padT); };
+
+  // peak band
+  sctx.fillStyle=withAlpha(C.warn,0.10);
+  sctx.fillRect(X(1200),0,X(1380)-X(1200),h-padB);
+
+  // hour grid
+  sctx.strokeStyle=C.hair; sctx.fillStyle=C.mute;
+  sctx.font='500 9px "IBM Plex Mono",monospace'; sctx.textBaseline='bottom'; sctx.textAlign='center';
+  for(var hh=0; hh<=30; hh+=3){
+    var x=X(hh*60);
+    sctx.globalAlpha=hh%6?0.5:1;
+    sctx.beginPath(); sctx.moveTo(x,padT); sctx.lineTo(x,h-padB); sctx.stroke();
+    sctx.globalAlpha=1;
+    sctx.fillText(pad2(hh)+":00", Math.min(w-16,Math.max(16,x)), h-3);
+  }
+  sctx.textAlign='left';
+
+  // census area
+  sctx.beginPath();
+  sctx.moveTo(X(0),Y(0));
+  censusSamples.forEach(function(s){ sctx.lineTo(X(s.t),Y(s.c)); });
+  sctx.lineTo(X(T1),Y(0));
+  sctx.closePath();
+  sctx.fillStyle=withAlpha(C.accent,0.16); sctx.fill();
+  sctx.beginPath();
+  censusSamples.forEach(function(s,i){ var fn=i?"lineTo":"moveTo"; sctx[fn](X(s.t),Y(s.c)); });
+  sctx.strokeStyle=C.accent; sctx.lineWidth=1.6; sctx.stroke();
+
+  // playhead
+  var px=X(state.t);
+  sctx.strokeStyle=C.ink; sctx.lineWidth=1.5;
+  sctx.beginPath(); sctx.moveTo(px,0); sctx.lineTo(px,h-padB); sctx.stroke();
+  sctx.fillStyle=C.ink;
+  sctx.beginPath(); sctx.arc(px,padT+2,3.5,0,7); sctx.fill();
+}
+
+// ---- gantt --------------------------------------------------------
+function drawGantt(){
+  var d=dims.gantt; if(!d) return;
+  var w=d.w,h=d.h, padL=4,padR=4,padT=20,padB=6;
+  gctx.clearRect(0,0,w,h);
+  var X=function(t){ return padL+t/T1*(w-padL-padR); };
+  var n=ganttRows.length;
+  var rowH=(h-padT-padB)/n;
+
+  // peak band + hour ticks
+  gctx.fillStyle=withAlpha(C.warn,0.09);
+  gctx.fillRect(X(1200),padT,X(1380)-X(1200),h-padT-padB);
+  gctx.strokeStyle=C.hair; gctx.fillStyle=C.mute;
+  gctx.font='500 9px "IBM Plex Mono",monospace'; gctx.textBaseline='top'; gctx.textAlign='center';
+  for(var hh=0;hh<=30;hh+=3){
+    var x=X(hh*60);
+    gctx.globalAlpha=hh%6?0.45:0.9;
+    gctx.beginPath(); gctx.moveTo(x,padT); gctx.lineTo(x,h-padB); gctx.stroke();
+    gctx.globalAlpha=1;
+    gctx.fillText(pad2(hh)+":00",Math.min(w-14,Math.max(14,x)),4);
+  }
+  gctx.textAlign='left';
+
+  for(var i=0;i<n;i++){
+    var p=ganttRows[i], y=padT+i*rowH, bh=Math.max(1.4,rowH-0.7);
+    var zc=zoneColor(p);
+    gctx.fillStyle=withAlpha(C.mute,0.45);
+    gctx.fillRect(X(p.arrival),y,Math.max(0.6,X(p.regComplete)-X(p.arrival)),bh);
+    gctx.fillStyle=withAlpha(zc,0.42);
+    gctx.fillRect(X(p.regComplete),y,Math.max(0.6,X(p.docStart)-X(p.regComplete)),bh);
+    gctx.fillStyle=zc;
+    gctx.fillRect(X(p.docStart),y,Math.max(0.6,X(p.departure)-X(p.docStart)),bh);
+  }
+
+  // playhead
+  var px=X(state.t);
+  gctx.strokeStyle=C.ink; gctx.lineWidth=1.4;
+  gctx.beginPath(); gctx.moveTo(px,padT); gctx.lineTo(px,h-padB); gctx.stroke();
+}
+
+// ---- static SVG charts ----------------------------------------
+function svgEl(tag,attrs){
+  var e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(var k in attrs) e.setAttribute(k,attrs[k]);
+  return e;
+}
+function buildArrivals(){
+  var svg=document.getElementById('c-arrivals');
+  var W=460,H=250,L=34,R=8,T=8,B=26, bin=30, nb=Math.ceil(1440/bin);
+  var counts=new Array(nb).fill(0);
+  PATIENTS.forEach(function(p){ counts[Math.min(nb-1,Math.floor(p.arrival/bin))]++; });
+  var mx=Math.max.apply(null,counts);
+  var X=function(t){ return L+t/1440*(W-L-R); };
+  var Y=function(v){ return H-B-v/(mx*1.1)*(H-T-B); };
+  // peak band
+  svg.appendChild(svgEl('rect',{x:X(1200),y:T,width:X(1380)-X(1200),height:H-T-B,fill:'var(--warn)','fill-opacity':.09}));
+  // axes
+  [0,Math.ceil(mx/2),mx].forEach(function(v){
+    svg.appendChild(svgEl('line',{x1:L,y1:Y(v),x2:W-R,y2:Y(v),stroke:'var(--hair)'}));
+    var tx=svgEl('text',{x:L-6,y:Y(v)+3,'text-anchor':'end',fill:'var(--ink-mute)','font-size':9}); tx.textContent=v; svg.appendChild(tx);
+  });
+  for(var hh=0;hh<=24;hh+=4){
+    var tx2=svgEl('text',{x:X(hh*60),y:H-8,'text-anchor':'middle',fill:'var(--ink-mute)','font-size':9});
+    tx2.textContent=pad2(hh)+":00"; svg.appendChild(tx2);
+  }
+  counts.forEach(function(v,i){
+    if(!v) return;
+    var x0=X(i*bin), x1=X((i+1)*bin), inPeak=(i*bin>=1200 && i*bin<1380);
+    svg.appendChild(svgEl('rect',{x:x0+0.6,y:Y(v),width:Math.max(1,x1-x0-1.2),height:H-B-Y(v),
+      rx:1.5,fill:inPeak?'var(--warn)':'var(--accent)'}));
+  });
+  var lab=svgEl('text',{x:X(1290),y:T+11,'text-anchor':'middle',fill:'var(--warn)','font-size':9,'font-weight':600});
+  lab.textContent='evening peak'; svg.appendChild(lab);
+}
+function buildLos(){
+  var svg=document.getElementById('c-los');
+  var W=460,H=250,L=38,R=10,T=10,B=26;
+  var mxY=440;
+  var X=function(t){ return L+t/1440*(W-L-R); };
+  var Y=function(v){ return H-B-v/mxY*(H-T-B); };
+  svg.appendChild(svgEl('rect',{x:X(1200),y:T,width:X(1380)-X(1200),height:H-T-B,fill:'var(--warn)','fill-opacity':.09}));
+  [0,120,240,360].forEach(function(v){
+    svg.appendChild(svgEl('line',{x1:L,y1:Y(v),x2:W-R,y2:Y(v),stroke:'var(--hair)'}));
+    var tx=svgEl('text',{x:L-6,y:Y(v)+3,'text-anchor':'end',fill:'var(--ink-mute)','font-size':9}); tx.textContent=v; svg.appendChild(tx);
+  });
+  for(var hh=0;hh<=24;hh+=6){
+    var tx2=svgEl('text',{x:X(hh*60),y:H-8,'text-anchor':'middle',fill:'var(--ink-mute)','font-size':9});
+    tx2.textContent=pad2(hh)+":00"; svg.appendChild(tx2);
+  }
+  var yl=svgEl('text',{x:L-24,y:T+2,fill:'var(--ink-mute)','font-size':9}); yl.textContent='min'; svg.appendChild(yl);
+  PATIENTS.forEach(function(p){
+    var x=X(p.arrival), y=Y(Math.min(mxY,p.los));
+    var adm=p.disposition==="Admitted";
+    var fill=adm?'var(--admit)':'var(--ink-mute)';
+    var g;
+    if(p.zone==="Resuscitation"){
+      g=svgEl('path',{d:'M'+x+' '+(y-3.6)+' L'+(x+3.6)+' '+y+' L'+x+' '+(y+3.6)+' L'+(x-3.6)+' '+y+' Z',
+        fill:fill,'fill-opacity':adm?0.95:0.62});
+    } else {
+      g=svgEl('circle',{cx:x,cy:y,r:3,fill:fill,'fill-opacity':adm?0.95:0.55});
+    }
+    var ti=svgEl('title'); ti.textContent='#'+p.id+' '+p.zone+' · arr '+fmt(p.arrival)+' · LoS '+p.los+' min · '+p.disposition;
+    g.appendChild(ti); svg.appendChild(g);
+  });
+  // legend (top-left, over the empty early/low-LoS corner)
+  var lg=svgEl('text',{x:L,y:T+9,'text-anchor':'start','font-size':9,fill:'var(--ink-2)'});
+  lg.textContent='◆ Resus   ● Priority 3   — violet = admitted'; svg.appendChild(lg);
+}
+function buildWait(){
+  var svg=document.getElementById('c-wait');
+  var W=460,H=250,L=14,R=12,mxX=200;
+  var lanes=[{y:96,label:'Off-peak arrivals',set:offPeak,med:stats.docMedOff},
+             {y:194,label:'Evening-peak arrivals',set:peakSet,med:stats.docMedPeak}];
+  var X=function(v){ return L+Math.min(mxX,v)/mxX*(W-L-R); };
+  [0,50,100,150,200].forEach(function(v){
+    svg.appendChild(svgEl('line',{x1:X(v),y1:40,x2:X(v),y2:H-16,stroke:'var(--hair)'}));
+    var tx=svgEl('text',{x:X(v),y:H-3,'text-anchor':'middle',fill:'var(--ink-mute)','font-size':9}); tx.textContent=v; svg.appendChild(tx);
+  });
+  var xl=svgEl('text',{x:L,y:14,'text-anchor':'start',fill:'var(--ink-mute)','font-size':9}); xl.textContent='minutes waiting for a doctor'; svg.appendChild(xl);
+  lanes.forEach(function(ln){
+    var t=svgEl('text',{x:L,y:ln.y-40,fill:'var(--ink-2)','font-size':10,'font-weight':600}); t.textContent=ln.label; svg.appendChild(t);
+    ln.set.forEach(function(p,i){
+      var jy=ln.y+((i*37)%26)-13;
+      var c=svgEl('circle',{cx:X(p.docWait),cy:jy,r:3,
+        fill:p.zone==="Resuscitation"?'var(--resus)':'var(--p3)','fill-opacity':.5});
+      var ti=svgEl('title'); ti.textContent='#'+p.id+' · '+p.zone+' · '+p.docWait+' min'; c.appendChild(ti);
+      svg.appendChild(c);
+    });
+    svg.appendChild(svgEl('line',{x1:X(ln.med),y1:ln.y-22,x2:X(ln.med),y2:ln.y+22,stroke:'var(--ink)','stroke-width':1.6}));
+    var mt=svgEl('text',{x:X(ln.med),y:ln.y+36,'text-anchor':'middle',fill:'var(--ink)','font-size':9,'font-weight':600});
+    mt.textContent='median '+ln.med+' min'; svg.appendChild(mt);
+  });
+}
+
+// ---- interaction: seeking -----------------------------------------
+function seekFromEvent(cv,e){
+  var r=cv.getBoundingClientRect();
+  var x=(e.clientX-r.left)/r.width;
+  setT(Math.max(0,Math.min(T1,x*T1)));
+}
+function wireSeek(cv){
+  var dragging=false;
+  cv.addEventListener('pointerdown',function(e){ dragging=true; cv.setPointerCapture(e.pointerId); state.playing=false; syncPlayBtn(); seekFromEvent(cv,e); });
+  cv.addEventListener('pointermove',function(e){ if(dragging) seekFromEvent(cv,e); });
+  cv.addEventListener('pointerup',function(e){ dragging=false; });
+  cv.addEventListener('pointercancel',function(){ dragging=false; });
+}
+wireSeek(scrub); wireSeek(gantt);
+
+// ---- tooltip ------------------------------------------------------
+var tip=document.getElementById('tip'), hitList=[];
+function showTip(html,x,y){
+  tip.innerHTML=html; tip.classList.add('on');
+  var tw=tip.offsetWidth, th=tip.offsetHeight;
+  tip.style.left=Math.min(window.innerWidth-tw-8,x+14)+'px';
+  tip.style.top=Math.max(8,y-th-10)+'px';
+}
+function hideTip(){ tip.classList.remove('on'); }
+floor.addEventListener('pointermove',function(e){
+  var r=floor.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top, best=null,bd=13;
+  for(var i=0;i<hitList.length;i++){
+    var hx=hitList[i], dd=Math.hypot(hx.x-mx,hx.y-my);
+    if(dd<bd){ bd=dd; best=hx; }
+  }
+  if(best){
+    var p=best.p, s=best.ph.s;
+    var state_=({walk:'walking',reg:'at registration',wait:'waiting for a doctor',treat:'with the care team',leave:'leaving'})[s]||s;
+    var extra='';
+    if(s==='wait') extra=' · '+Math.round(state.t-p.regComplete)+' min so far';
+    if(s==='reg') extra=' · '+Math.round(state.t-p.arrival)+' min so far';
+    showTip('<b>#'+p.id+' — '+p.zone+'</b><br>'+state_+extra+'<br>arrived '+fmt(p.arrival)+' · '+p.disposition, e.clientX, e.clientY);
+  } else hideTip();
+});
+floor.addEventListener('pointerleave',hideTip);
+
+var ganttHolder=document.getElementById('gantt-holder');
+gantt.addEventListener('pointermove',function(e){
+  var d=dims.gantt; if(!d) return;
+  var r=gantt.getBoundingClientRect(), my=e.clientY-r.top;
+  var padT=20,padB=6, n=ganttRows.length, rowH=(d.h-padT-padB)/n;
+  var idx=Math.floor((my-padT)/rowH);
+  if(idx>=0&&idx<n){
+    var p=ganttRows[idx];
+    showTip('<b>#'+p.id+' — '+p.zone+'</b><br>reg wait '+p.regWait+' min · doctor wait '+p.docWait+' min<br>LoS '+p.los+' min · '+p.disposition,e.clientX,e.clientY);
+  } else hideTip();
+});
+gantt.addEventListener('pointerleave',hideTip);
+
+// ---- transport --------------------------------------------------
+var reduceMotion=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+var state={t:1230, playing:!reduceMotion, speed:60};
+function syncPlayBtn(){ document.getElementById('btn-play').textContent=state.playing?'Pause':'Play'; }
+document.getElementById('btn-play').addEventListener('click',function(){
+  if(state.t>=T1) state.t=0;
+  state.playing=!state.playing; syncPlayBtn();
+});
+document.getElementById('btn-restart').addEventListener('click',function(){ state.t=0; state.playing=true; syncPlayBtn(); render(); });
+document.getElementById('btn-peak').addEventListener('click',function(){ setT(1290); });
+Array.prototype.forEach.call(document.querySelectorAll('.speeds button'),function(b){
+  b.addEventListener('click',function(){
+    state.speed=+b.dataset.speed;
+    document.querySelectorAll('.speeds button').forEach(function(x){ x.setAttribute('aria-pressed', x===b?'true':'false'); });
+  });
+});
+function setT(v){ state.t=Math.max(0,Math.min(T1,v)); render(); }
+
+// ---- theme toggle ---------------------------------------------
+Array.prototype.forEach.call(document.querySelectorAll('.theme-toggle button'),function(b){
+  b.addEventListener('click',function(){
+    var v=b.dataset.themeSet;
+    if(v==='system') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme=v;
+    document.querySelectorAll('.theme-toggle button').forEach(function(x){ x.setAttribute('aria-pressed', x===b?'true':'false'); });
+    refreshColors(); redrawStatic(); render();
+  });
+});
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){ refreshColors(); redrawStatic(); render(); });
+
+// ---- render loop --------------------------------------------
+function render(){
+  drawFloor(); drawScrub(); drawGantt();
+}
+function redrawStatic(){
+  ['c-arrivals','c-los','c-wait'].forEach(function(id){ document.getElementById(id).innerHTML=''; });
+  buildArrivals(); buildLos(); buildWait();
+}
+var lastTs=null;
+function loop(ts){
+  if(lastTs==null) lastTs=ts;
+  var dt=(ts-lastTs)/1000; lastTs=ts;
+  if(state.playing){
+    state.t+=dt*state.speed;
+    if(state.t>=T1){ state.t=T1; state.playing=false; syncPlayBtn(); }
+  }
+  render();
+  requestAnimationFrame(loop);
+}
+
+function boot(){
+  refreshColors();
+  fitAll();
+  redrawStatic();
+  syncPlayBtn();
+  render();
+  requestAnimationFrame(loop);
+}
+var rt;
+window.addEventListener('resize',function(){ clearTimeout(rt); rt=setTimeout(function(){ fitAll(); render(); },120); });
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ fitAll(); render(); });
+boot();
+
+})();
+</script>

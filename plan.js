@@ -48,6 +48,8 @@
   var LS_KEY = "nuhs-ed-plan-v1";
   var FILE_REF_KEY = "nuhs-ed-plan-file-ref-v1";
   var FIRESTORE_COLLECTION = "planFiles";
+  var FIRESTORE_DATABASE_ID = "i3dg";
+  var STORAGE_FLOORPLAN_DIR = "planFloorplans";
   var FIREBASE_SDK_VERSION = "8.10.1";
 
   /* ---------- state ---------- */
@@ -76,7 +78,8 @@
   var simLastTs = null;
   var activeImportModal = null;
   var currentFileRef = { id:null, filename:null };
-  var firestorePromise = null;
+  var firebaseAppPromise = null;
+  var storagePromise = null;
 
   /* ---------- geometry helpers ---------- */
   function metersPerPixel(){
@@ -2333,6 +2336,9 @@
       isTemplate: !!state.map.isTemplate,
       embedded: !!(withImage && !state.map.isTemplate && state.map.dataUrl)
     };
+    if(state.map.storagePath) map.storagePath = state.map.storagePath;
+    if(state.map.storageName) map.storageName = state.map.storageName;
+    if(state.map.originalName) map.originalName = state.map.originalName;
     if(withImage && !state.map.isTemplate && state.map.dataUrl) map.dataUrl = state.map.dataUrl;
     return map;
   }
@@ -2414,7 +2420,7 @@
         if(explicit) NUHS.toast("Couldn't save locally — use Export", true);
       }
     }
-    if(explicit) savePlanToFirestore(payload);
+    if(explicit) savePlanToFirestore(serialize(false));
   }
 
   function normalizeRoute(r){
@@ -2492,6 +2498,9 @@
     if(d.map){
       state.map = { name:d.map.name||"floorplan", width:d.map.width||0, height:d.map.height||0,
                     isTemplate:!!d.map.isTemplate,
+                    storagePath:d.map.storagePath||null,
+                    storageName:d.map.storageName||null,
+                    originalName:d.map.originalName||null,
                     dataUrl: d.map.isTemplate ? TEMPLATE_MAP : (d.map.dataUrl||null) };
       if(state.map.dataUrl){
         loadImage(state.map.dataUrl, function(){ onMapReady(); rebuildAllRouteAgents(); });
@@ -3004,28 +3013,110 @@
         clearTimeout(timer);
         script.dataset.failed = "1";
         script.remove();
-        reject(new Error("Firestore is only available after Firebase is configured"));
+        reject(new Error("Firebase services are only available after Firebase is configured"));
       };
       document.head.appendChild(script);
     });
   }
-  async function getFirestore(){
-    if(window.firebase && firebase.apps && firebase.apps.length && firebase.firestore) return firebase.firestore();
-    if(!firestorePromise){
-      firestorePromise = (async function(){
+  async function getFirebaseCompatApp(){
+    if(window.firebase && firebase.apps && firebase.apps.length) return firebase.app();
+    if(!firebaseAppPromise){
+      firebaseAppPromise = (async function(){
         await loadScript("/__/firebase/" + FIREBASE_SDK_VERSION + "/firebase-app.js");
-        await loadScript("/__/firebase/" + FIREBASE_SDK_VERSION + "/firebase-firestore.js");
         await loadScript("/__/firebase/init.js");
-        if(!window.firebase || !firebase.apps || !firebase.apps.length || !firebase.firestore){
+        if(!window.firebase || !firebase.apps || !firebase.apps.length){
           throw new Error("Firebase Hosting config was not found");
         }
-        return firebase.firestore();
+        return firebase.app();
       })().catch(function(err){
-        firestorePromise = null;
+        firebaseAppPromise = null;
         throw err;
       });
     }
-    return firestorePromise;
+    return firebaseAppPromise;
+  }
+  async function getFirebaseConfig(){
+    var app = await getFirebaseCompatApp();
+    var opts = app && app.options ? app.options : {};
+    if(!opts.projectId) throw new Error("Firebase project ID was not found");
+    return opts;
+  }
+  function firestoreValue(v){
+    if(v == null) return { nullValue:null };
+    if(Array.isArray(v)) return { arrayValue:{ values:v.map(firestoreValue) } };
+    if(typeof v === "boolean") return { booleanValue:v };
+    if(typeof v === "number") return Number.isInteger(v) ? { integerValue:String(v) } : { doubleValue:v };
+    if(typeof v === "object"){
+      var fields = {};
+      Object.keys(v).forEach(function(k){ fields[k] = firestoreValue(v[k]); });
+      return { mapValue:{ fields:fields } };
+    }
+    return { stringValue:String(v) };
+  }
+  function firestoreFields(obj){
+    var fields = {};
+    Object.keys(obj || {}).forEach(function(k){ fields[k] = firestoreValue(obj[k]); });
+    return fields;
+  }
+  function firestorePlain(value){
+    if(!value || typeof value !== "object") return null;
+    if("nullValue" in value) return null;
+    if("booleanValue" in value) return value.booleanValue;
+    if("integerValue" in value) return Number(value.integerValue);
+    if("doubleValue" in value) return Number(value.doubleValue);
+    if("stringValue" in value) return value.stringValue;
+    if("timestampValue" in value) return value.timestampValue;
+    if("arrayValue" in value) return (value.arrayValue.values || []).map(firestorePlain);
+    if("mapValue" in value) return firestoreDocPlain(value.mapValue.fields || {});
+    return null;
+  }
+  function firestoreDocPlain(fields){
+    var obj = {};
+    Object.keys(fields || {}).forEach(function(k){ obj[k] = firestorePlain(fields[k]); });
+    return obj;
+  }
+  function firestoreDocId(name){
+    return String(name || "").split("/").pop();
+  }
+  async function firestoreBaseUrl(){
+    var cfg = await getFirebaseConfig();
+    var base = "https://firestore.googleapis.com/v1/projects/" +
+      encodeURIComponent(cfg.projectId) + "/databases/" +
+      encodeURIComponent(FIRESTORE_DATABASE_ID) + "/documents";
+    return cfg.apiKey ? base + "?key=" + encodeURIComponent(cfg.apiKey) : base + "?";
+  }
+  function firestoreCollectionUrl(base){
+    return base.replace("?", "/" + FIRESTORE_COLLECTION + "?");
+  }
+  function firestoreDocumentUrl(base, id){
+    return base.replace("?", "/" + FIRESTORE_COLLECTION + "/" + encodeURIComponent(id) + "?");
+  }
+  async function firestoreFetch(url, options){
+    var res = await fetch(url, options || {});
+    var text = await res.text();
+    var body = text ? JSON.parse(text) : {};
+    if(!res.ok){
+      var msg = body && body.error && body.error.message ? body.error.message : res.statusText;
+      throw new Error(msg || "Firestore request failed");
+    }
+    return body;
+  }
+  async function getStorage(){
+    if(window.firebase && firebase.apps && firebase.apps.length && firebase.storage) return firebase.storage();
+    if(!storagePromise){
+      storagePromise = (async function(){
+        await getFirebaseCompatApp();
+        await loadScript("/__/firebase/" + FIREBASE_SDK_VERSION + "/firebase-storage.js");
+        if(!window.firebase || !firebase.apps || !firebase.apps.length || !firebase.storage){
+          throw new Error("Firebase Storage config was not found");
+        }
+        return firebase.storage();
+      })().catch(function(err){
+        storagePromise = null;
+        throw err;
+      });
+    }
+    return storagePromise;
   }
   function withTimeout(promise, ms, message){
     return new Promise(function(resolve, reject){
@@ -3054,6 +3145,133 @@
     if(code === "permission-denied") return "Firestore permission denied. Enable Firestore and update security rules for planFiles.";
     if(code === "unavailable") return "Firestore is unavailable. Check network access and Firebase project status.";
     return msg;
+  }
+  function clonePlanWithoutMapDataUrl(plan){
+    var clean = JSON.parse(JSON.stringify(plan || {}));
+    if(clean.map){
+      delete clean.map.dataUrl;
+      clean.map.embedded = false;
+    }
+    return clean;
+  }
+  function incrementWebpName(name, n){
+    var base = cleanFilename(stripKnownExtension(name || "floorplan"), "floorplan");
+    return base + " (" + n + ").webp";
+  }
+  async function storageObjectExists(storage, storagePath){
+    try{
+      await withTimeout(storage.ref(storagePath).getMetadata(), 10000, "Timed out checking floorplan in Firebase Storage");
+      return true;
+    }catch(err){
+      if(err && (err.code === "storage/object-not-found" || err.code === "object-not-found")) return false;
+      throw err;
+    }
+  }
+  async function nextAvailableFloorplanName(storage, preferredName){
+    for(var i=1;i<1000;i++){
+      var candidate = incrementWebpName(preferredName, i);
+      if(!await storageObjectExists(storage, STORAGE_FLOORPLAN_DIR + "/" + candidate)) return candidate;
+    }
+    return incrementWebpName(preferredName, Date.now());
+  }
+  function promptTextDialog(opts){
+    opts = opts || {};
+    return new Promise(function(resolve){
+      var m = document.createElement("div");
+      m.className = "modal";
+      m.innerHTML =
+        '<div class="box" role="dialog" aria-modal="true" style="width:min(440px,100%)">' +
+          '<h2 style="font-size:19px;font-weight:700;margin-bottom:10px"></h2>' +
+          '<p style="color:var(--text-dim);margin:0 0 14px;font-size:13.5px"></p>' +
+          '<label class="field" style="margin-bottom:0"><span></span><input type="text" data-input></label>' +
+          '<div class="row">' +
+            '<button class="btn" data-no type="button"></button>' +
+            '<button class="btn primary" data-yes type="button"></button>' +
+          '</div>' +
+        '</div>';
+      m.querySelector("h2").textContent = opts.title || "Rename";
+      m.querySelector("p").textContent = opts.body || "";
+      m.querySelector(".field span").textContent = opts.label || "Filename";
+      var input = m.querySelector("[data-input]");
+      var yes = m.querySelector("[data-yes]");
+      var no = m.querySelector("[data-no]");
+      input.value = opts.value || "";
+      yes.textContent = opts.confirmLabel || "Use filename";
+      no.textContent = opts.cancelLabel || "Cancel";
+      function done(value){ m.remove(); document.removeEventListener("keydown", onKey); resolve(value); }
+      function onKey(e){
+        if(e.key === "Escape") done(null);
+        if(e.key === "Enter"){ e.preventDefault(); done(input.value); }
+      }
+      yes.addEventListener("click", function(){ done(input.value); });
+      no.addEventListener("click", function(){ done(null); });
+      m.addEventListener("click", function(e){ if(e.target === m) done(null); });
+      document.addEventListener("keydown", onKey);
+      document.body.appendChild(m);
+      input.focus();
+      input.select();
+    });
+  }
+  async function chooseFloorplanStorageName(storage, preferredName){
+    var name = webpNameFromImageName(preferredName || "floorplan");
+    while(true){
+      var storagePath = STORAGE_FLOORPLAN_DIR + "/" + name;
+      if(!await storageObjectExists(storage, storagePath)) return name;
+      var overwrite = await NUHS.confirm({
+        title:"Floorplan image exists",
+        body:"A floorplan image named " + name + " already exists in Firebase Storage. Overwrite it?",
+        confirmLabel:"Overwrite",
+        cancelLabel:"Rename"
+      });
+      if(overwrite) return name;
+      var suggestion = await nextAvailableFloorplanName(storage, name);
+      var entered = await promptTextDialog({
+        title:"Rename floorplan image",
+        body:"Enter a new floorplan image filename for Firebase Storage.",
+        label:"Floorplan image filename",
+        value:suggestion,
+        confirmLabel:"Save image"
+      });
+      if(entered == null) return null;
+      name = webpNameFromImageName(entered);
+    }
+  }
+  async function uploadFloorplanToStorage(confirmExisting){
+    if(!state.map || state.map.isTemplate || !img) return null;
+    var storage = await withTimeout(getStorage(), 10000, "Timed out connecting to Firebase Storage");
+    var storageName = confirmExisting
+      ? await chooseFloorplanStorageName(storage, state.map.name)
+      : webpNameFromImageName(state.map.name);
+    if(!storageName) return false;
+    var storagePath = STORAGE_FLOORPLAN_DIR + "/" + storageName;
+    var blob = await floorplanWebpBlob();
+    await withTimeout(
+      storage.ref(storagePath).put(blob, {
+        contentType:"image/webp",
+        customMetadata:{ originalName:state.map.name || storageName }
+      }),
+      30000,
+      "Timed out saving floorplan to Firebase Storage"
+    );
+    state.map.storagePath = storagePath;
+    state.map.storageName = storageName;
+    state.map.originalName = state.map.originalName || state.map.name || storageName;
+    return {
+      storagePath:storagePath,
+      storageName:storageName,
+      originalName:state.map.originalName
+    };
+  }
+  async function storageImageToDataUrl(storagePath){
+    var storage = await withTimeout(getStorage(), 10000, "Timed out connecting to Firebase Storage");
+    var url = await withTimeout(
+      storage.ref(storagePath).getDownloadURL(),
+      10000,
+      "Timed out loading floorplan URL from Firebase Storage"
+    );
+    var res = await withTimeout(fetch(url), 30000, "Timed out downloading floorplan from Firebase Storage");
+    if(!res.ok) throw new Error("Couldn't download floorplan from Firebase Storage");
+    return blobToDataUrl(await res.blob());
   }
   function fileModifiedLabel(value){
     if(!value) return "";
@@ -3113,13 +3331,13 @@
   async function refreshFileManager(){
     renderFileRows([], "Loading files...");
     try{
-      var db = await withTimeout(getFirestore(), 10000, "Timed out connecting to Firestore");
-      var snap = await withTimeout(db.collection(FIRESTORE_COLLECTION).get(), 10000, "Timed out loading files from Firestore");
+      var base = await withTimeout(firestoreBaseUrl(), 10000, "Timed out connecting to Firestore");
+      var snap = await withTimeout(firestoreFetch(firestoreCollectionUrl(base)), 10000, "Timed out loading files from Firestore");
       var rows = [];
-      snap.forEach(function(doc){
-        var d = doc.data() || {};
+      (snap.documents || []).forEach(function(docSnap){
+        var d = firestoreDocPlain(docSnap.fields || {});
         rows.push({
-          id:doc.id,
+          id:firestoreDocId(docSnap.name),
           filename:d.filename,
           department:d.department,
           observedBy:d.observedBy,
@@ -3136,18 +3354,15 @@
       renderFileRows([], "File Manager unavailable: " + firestoreMessage(err));
     }
   }
-  async function findPlanFileByFilename(db, filename){
-    var snap = await withTimeout(
-      db.collection(FIRESTORE_COLLECTION).where("filename", "==", filename).get(),
-      10000,
-      "Timed out checking existing file in Firestore"
-    );
+  async function findPlanFileByFilename(base, filename){
+    var snap = await withTimeout(firestoreFetch(firestoreCollectionUrl(base)), 10000, "Timed out checking existing file in Firestore");
     var best = null;
-    snap.forEach(function(doc){
-      var data = doc.data() || {};
+    (snap.documents || []).forEach(function(docSnap){
+      var data = firestoreDocPlain(docSnap.fields || {});
+      if(data.filename !== filename) return;
       var modified = String(data.lastModified || "");
       if(!best || modified > best.lastModified){
-        best = { id:doc.id, lastModified:modified };
+        best = { id:firestoreDocId(docSnap.name), lastModified:modified, data:data };
       }
     });
     return best;
@@ -3167,51 +3382,126 @@
   }
   async function savePlanToFirestore(payload){
     try{
-      var db = await withTimeout(getFirestore(), 10000, "Timed out connecting to Firestore");
+      var base = await withTimeout(firestoreBaseUrl(), 10000, "Timed out connecting to Firestore");
+      var cloudPlan = clonePlanWithoutMapDataUrl(payload);
       var settings = payload.settings || NUHS.loadSettings();
       var filename = settingsFilename(settings);
       settings.filename = filename;
-      payload.settings = settings;
+      cloudPlan.settings = settings;
+
+      var targetId = null;
+      var existingData = null;
+      if(currentFileRef.id && currentFileRef.filename === filename){
+        var currentDoc = await withTimeout(
+          firestoreFetch(firestoreDocumentUrl(base, currentFileRef.id)),
+          10000,
+          "Timed out checking existing file in Firestore"
+        ).catch(function(err){
+          if(/not found/i.test(err.message || "")) return null;
+          throw err;
+        });
+        if(currentDoc){
+          targetId = currentFileRef.id;
+          existingData = firestoreDocPlain(currentDoc.fields || {});
+        }
+      }
+      if(!targetId){
+        var existing = await findPlanFileByFilename(base, filename);
+        if(existing){
+          targetId = existing.id;
+          existingData = existing.data || {};
+        }
+      }
+
+      var floorplanRef = null;
+      if(targetId){
+        floorplanRef = {
+          storagePath: (cloudPlan.map && cloudPlan.map.storagePath) || (existingData && existingData.floorplanStoragePath) || "",
+          storageName: (cloudPlan.map && cloudPlan.map.storageName) || (existingData && existingData.floorplanStorageName) || "",
+          originalName: (cloudPlan.map && cloudPlan.map.originalName) || (existingData && existingData.floorplanOriginalName) || ""
+        };
+      } else {
+        floorplanRef = await uploadFloorplanToStorage(true);
+        if(floorplanRef === false){
+          NUHS.toast("Save cancelled");
+          return;
+        }
+      }
+
+      if(floorplanRef && floorplanRef.storagePath && cloudPlan.map){
+        cloudPlan.map.storagePath = floorplanRef.storagePath;
+        cloudPlan.map.storageName = floorplanRef.storageName;
+        cloudPlan.map.originalName = floorplanRef.originalName;
+      }
       var record = {
         filename:filename,
         department:settings.department || "",
         observedBy:settings.observedBy || "",
         date:settings.date || "",
         notes:settings.notes || "",
+        floorplanStoragePath:floorplanRef ? floorplanRef.storagePath : "",
+        floorplanStorageName:floorplanRef ? floorplanRef.storageName : "",
+        floorplanOriginalName:floorplanRef ? floorplanRef.originalName : "",
         lastModified:new Date().toISOString(),
-        plan:payload
+        plan:cloudPlan
       };
-      var targetId = null;
-      if(currentFileRef.id && currentFileRef.filename === filename){
-        targetId = currentFileRef.id;
-      } else {
-        var existing = await findPlanFileByFilename(db, filename);
-        if(existing) targetId = existing.id;
-      }
       if(targetId){
-        await withTimeout(db.collection(FIRESTORE_COLLECTION).doc(targetId).set(record, { merge:true }), 10000, "Timed out saving to Firestore");
+        await withTimeout(
+          firestoreFetch(firestoreDocumentUrl(base, targetId), {
+            method:"PATCH",
+            headers:{ "Content-Type":"application/json" },
+            body:JSON.stringify({ fields:firestoreFields(record) })
+          }),
+          10000,
+          "Timed out saving to Firestore"
+        );
         currentFileRef = { id:targetId, filename:filename };
         persistCurrentFileRef();
       } else {
-        var doc = await withTimeout(db.collection(FIRESTORE_COLLECTION).add(record), 10000, "Timed out saving to Firestore");
-        currentFileRef = { id:doc.id, filename:filename };
+        var docRef = await withTimeout(
+          firestoreFetch(firestoreCollectionUrl(base), {
+            method:"POST",
+            headers:{ "Content-Type":"application/json" },
+            body:JSON.stringify({ fields:firestoreFields(record) })
+          }),
+          10000,
+          "Timed out saving to Firestore"
+        );
+        currentFileRef = { id:firestoreDocId(docRef.name), filename:filename };
         persistCurrentFileRef();
       }
       NUHS.toast("Saved to File Manager");
       if(!$("#filemanager").hidden) refreshFileManager();
     }catch(err){
-      NUHS.toast("Firestore save failed: " + firestoreMessage(err), true);
+      NUHS.toast("Cloud save failed: " + firestoreMessage(err), true);
     }
   }
   async function loadFirestorePlan(id){
     try{
-      var db = await withTimeout(getFirestore(), 10000, "Timed out connecting to Firestore");
-      var doc = await withTimeout(db.collection(FIRESTORE_COLLECTION).doc(id).get(), 10000, "Timed out loading from Firestore");
-      if(!doc.exists) throw new Error("File not found");
-      var data = doc.data() || {};
+      var base = await withTimeout(firestoreBaseUrl(), 10000, "Timed out connecting to Firestore");
+      var docSnap = await withTimeout(
+        firestoreFetch(firestoreDocumentUrl(base, id)),
+        10000,
+        "Timed out loading from Firestore"
+      );
+      var data = firestoreDocPlain(docSnap.fields || {});
       if(!data.plan) throw new Error("Saved file has no plan data");
-      applyPlanSettings(data.plan, data.filename);
-      deserialize(data.plan);
+      var plan = clonePlanWithoutMapDataUrl(data.plan);
+      var storagePath = data.floorplanStoragePath || (plan.map && plan.map.storagePath);
+      if(storagePath && plan.map && !plan.map.isTemplate){
+        plan.map.dataUrl = await storageImageToDataUrl(storagePath);
+        plan.map.embedded = true;
+        plan.map.storagePath = storagePath;
+        plan.map.storageName = data.floorplanStorageName || plan.map.storageName || storagePath.split("/").pop();
+        plan.map.originalName = data.floorplanOriginalName || plan.map.originalName || plan.map.name;
+        plan.map.name = plan.map.originalName || plan.map.name || plan.map.storageName;
+      } else if(data.plan.map && data.plan.map.dataUrl){
+        plan.map = plan.map || {};
+        plan.map.dataUrl = data.plan.map.dataUrl;
+        plan.map.embedded = true;
+      }
+      applyPlanSettings(plan, data.filename);
+      deserialize(plan);
       currentFileRef = { id:id, filename:settingsFilename(NUHS.loadSettings()) };
       persistCurrentFileRef();
       showPlanWorkspace();
@@ -3232,8 +3522,12 @@
     });
     if(!ok) return;
     try{
-      var db = await withTimeout(getFirestore(), 10000, "Timed out connecting to Firestore");
-      await withTimeout(db.collection(FIRESTORE_COLLECTION).doc(id).delete(), 10000, "Timed out deleting from Firestore");
+      var base = await withTimeout(firestoreBaseUrl(), 10000, "Timed out connecting to Firestore");
+      await withTimeout(
+        firestoreFetch(firestoreDocumentUrl(base, id), { method:"DELETE" }),
+        10000,
+        "Timed out deleting from Firestore"
+      );
       if(currentFileRef.id === id) clearCurrentFileRef();
       NUHS.toast("File deleted");
       refreshFileManager();

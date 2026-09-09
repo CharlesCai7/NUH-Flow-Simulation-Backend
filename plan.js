@@ -15,6 +15,7 @@
   var TEMPLATE_MAP = ASSETS + "template_map.png";
   var PALETTE = NUHS.PALETTE;               // red, orange, green, cyan, silver
   var C = { red:"#E4002B", orange:"#F7941D", green:"#2FBF71", cyan:"#00A9E0", silver:"#7D8CB3" };
+  var NOTES_PLACEHOLDER = "Observed behaviour, assumptions, anything worth recording about this route.";
 
   var ROLE_DEFS = [
     { id:"doctor",     label:"Doctor",     color:"#1A83D4", staffing:25,  unit:"staff", icon:ASSETS + "icons/icon-doctor.png" },
@@ -694,13 +695,17 @@
   function hitTarget(w){
     var tol = Math.max(18/state.view.k, 10);   // ~18 screen px, comfortable at any zoom
     var best = null, bestD = Infinity;
-    state.nodes.forEach(function(n){
-      var d = Math.hypot(n.x-w.x, n.y-w.y);
-      if(d <= tol && d < bestD){ bestD = d; best = n; }
-    });
+    if(state.layers.nodes){
+      state.nodes.forEach(function(n){
+        var d = Math.hypot(n.x-w.x, n.y-w.y);
+        if(d <= tol && d < bestD){ bestD = d; best = n; }
+      });
+    }
     if(best) return { targetType:"node", targetId:best.id };
-    for(var z=state.zones.length-1;z>=0;z--){
-      if(pointInPoly(w, state.zones[z].pts)) return { targetType:"zone", targetId:state.zones[z].id };
+    if(state.layers.zones){
+      for(var z=state.zones.length-1;z>=0;z--){
+        if(pointInPoly(w, state.zones[z].pts)) return { targetType:"zone", targetId:state.zones[z].id };
+      }
     }
     return null;
   }
@@ -1072,8 +1077,10 @@
       '<h3>Finish route</h3>' +
       '<label class="field"><span>Label</span><input type="text" id="rt-label"></label>' +
       '<label class="field"><span>Role</span><select id="rt-role"></select></label>' +
-      '<label class="field" style="margin-bottom:0"><span>Number of agents</span>' +
+      '<label class="field"><span>Number of agents</span>' +
         '<input type="number" id="rt-agents" class="num" min="1" max="20" step="1" value="3"></label>' +
+      '<label class="field" style="margin-bottom:0"><span>Notes</span>' +
+        '<textarea id="rt-notes" class="notes" rows="3" placeholder="' + NOTES_PLACEHOLDER + '"></textarea></label>' +
       '<div class="row">' +
         '<button class="btn" id="rt-back" type="button">Back</button>' +
         '<button class="btn primary" id="rt-ok" type="button">Confirm</button>' +
@@ -1095,7 +1102,8 @@
                     label: NUHS.uniqueName(lab.value.trim() || "New Route",
                                            state.routes.map(function(x){ return x.label; })),
                     roleId: sel.value, shift:"Day", isLoop:false, agentCount:count,
-                    simulateRoute:false, sections:sections };
+                    simulateRoute:false, notes:p.querySelector("#rt-notes").value.trim(),
+                    sections:sections };
           state.routes.push(r);
           state.selectedId = r.id;
           state.stepsDone.route = true;
@@ -1986,6 +1994,15 @@
       (m != null ? m.toFixed(1) + " m" : Math.round(routePixels(r)) + " px") + "</b>";
     box.appendChild(p);
 
+    var notes = document.createElement("textarea");
+    notes.className = "notes";
+    notes.rows = 3;
+    notes.placeholder = NOTES_PLACEHOLDER;
+    notes.value = r.notes || "";
+    notes.addEventListener("input", function(){ r.notes = notes.value; });
+    notes.addEventListener("change", function(){ r.notes = notes.value.trim(); persist(); });
+    box.appendChild(field("Notes", notes));
+
     var del = document.createElement("button");
     del.className = "btn wide danger"; del.type = "button"; del.textContent = "Delete route";
     del.style.marginTop = "14px";
@@ -2354,6 +2371,7 @@
           id:r.id, label:r.label, roleId:r.roleId, roleLabel:roleById(r.roleId).label,
           shift:r.shift, isLoop:!!r.isLoop, type:r.isLoop ? "loop" : "pingpong",
           simulateRoute:!!r.simulateRoute, agentCount:clampAgentCount(r.agentCount || 3),
+          notes: r.notes || "",
           totalMinutes: routeTotalMin(r),
           distancePixels: round2(routePixels(r)),
           distanceMeters: m == null ? null : round2(m),
@@ -2433,6 +2451,7 @@
       isLoop: r.isLoop != null ? !!r.isLoop : r.type === "loop",
       simulateRoute:!!r.simulateRoute,
       agentCount:clampAgentCount(r.agentCount || r.agents || 3),
+      notes: typeof r.notes === "string" ? r.notes : "",
       sections:sections
     };
   }

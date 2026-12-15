@@ -18,12 +18,12 @@
 .ctl-val{
   font-family:var(--mono); font-size:13px; font-weight:600; color:var(--text);
   font-variant-numeric:tabular-nums; background:none; border:1px solid transparent;
-  border-radius:4px; padding:2px 6px; cursor:text; text-align:right;
+  border-radius:0; padding:2px 6px; cursor:text; text-align:right;
   width:56px; flex:0 0 56px;
 }
 span.ctl-val{width:auto; flex:none}
-.ctl-val:hover{border-color:var(--border); background:#0A1A2C}
-.ctl-val.editing{border-color:var(--nuhs-blue); background:#0A1A2C; cursor:auto}
+.ctl-val:hover{border-color:var(--border); background:var(--panel-raised)}
+.ctl-val.editing{border-color:var(--nuhs-blue); background:#FFFFFF; cursor:auto}
 .ctl-val::-webkit-outer-spin-button,.ctl-val::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .ctl-val[type=number]{-moz-appearance:textfield}
 
@@ -42,34 +42,45 @@ span.ctl-val{width:auto; flex:none}
   color:var(--text-dim); display:block; margin-bottom:9px}
 .kpi .v{font-family:var(--mono); font-size:30px; font-weight:600; line-height:1;
   font-variant-numeric:tabular-nums}
-.kpi .v small{font-size:13px; color:var(--text-dim); font-weight:400; margin-left:2px}
+.kpi .v small{font-size:13px; color:var(--text-dim); font-weight:400; margin-left:4px}
+.kpi .sub{display:block; margin-top:8px; font-size:12px; color:var(--text-faint); white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis}
+.kpi .sub b{color:var(--text-dim); font-weight:600}
 
 /* ---------- stage ---------- */
 .flowpanel{flex:1; min-height:0; display:flex; flex-direction:column; position:relative}
 .flowhead{display:flex; align-items:center; justify-content:space-between;
   padding:14px 16px; border-bottom:1px solid var(--border-soft)}
-.flowhead .t{font-size:14px; font-weight:600}
-.flowhead .clock{font-family:var(--mono); font-size:12.5px; color:var(--text-dim)}
+.flowhead .t{font:700 11px/1 var(--ui); letter-spacing:.08em; text-transform:uppercase; color:var(--text-dim)}
+.flowhead .right{display:flex; align-items:center; gap:18px}
+.flowhead .clock{font-family:var(--mono); font-size:13px; font-weight:600; color:var(--text)}
+.flowhead .legend-inline{display:flex; gap:14px; font-size:12px; color:var(--text-dim)}
+.flowhead .legend-inline span{display:inline-flex; align-items:center; gap:6px}
+.flowhead .legend-inline i{width:8px; height:8px; border-radius:50%; display:inline-block}
+.live{display:inline-flex; align-items:center; gap:7px; font:700 10.5px/1 var(--ui);
+  letter-spacing:.09em; text-transform:uppercase; color:var(--positive)}
+.live i{width:7px; height:7px; border-radius:50%; background:var(--positive)}
+.live.paused{color:var(--text-faint)} .live.paused i{background:var(--text-faint)}
 #stage{display:block; width:100%; flex:1; min-height:0}
 
 .flash{
-  position:absolute; top:11px; right:130px; z-index:5;
+  position:absolute; top:10px; left:140px; z-index:5;
   font:600 10.5px/1 var(--ui); letter-spacing:.08em; text-transform:uppercase;
-  color:var(--p1); border:1px solid var(--p1); border-radius:999px;
-  padding:5px 11px; opacity:0; transition:opacity .3s; pointer-events:none;
+  color:#FFFFFF; background:var(--p1); border:0; border-radius:0;
+  padding:6px 11px; opacity:0; transition:opacity .3s; pointer-events:none;
 }
 .flash.show{opacity:1}
 
-.bottom{display:grid; grid-template-columns:1fr 1fr; gap:12px; flex:none; height:238px}
+.bottom{display:grid; grid-template-columns:1fr 1fr; gap:12px; flex:none; height:212px}
 
 /* resource bars */
-.resbar{margin-bottom:14px}
-.resbar:last-child{margin-bottom:0}
+#resbars{display:grid; grid-template-columns:1fr 1fr; column-gap:28px; row-gap:16px}
+.resbar{margin:0}
 .rlabel{display:flex; justify-content:space-between; font-size:12.5px;
   color:var(--text-dim); margin-bottom:6px}
 .rlabel .n{font-family:var(--mono); color:var(--text); font-variant-numeric:tabular-nums}
-.track{height:5px; background:var(--border-soft); border-radius:3px; overflow:hidden}
-.fill{height:100%; border-radius:3px; background:var(--nuhs-cyan); transition:width .3s}
+.track{height:6px; background:var(--border-soft); border-radius:0; overflow:hidden}
+.fill{height:100%; border-radius:0; background:var(--nuhs-blue); transition:width .3s}
 .fill.warn{background:var(--warning)}
 .fill.crit{background:var(--p1)}
 
@@ -80,16 +91,17 @@ table.waits th{font:700 10.5px/1 var(--ui); letter-spacing:.09em; text-transform
 table.waits td{padding:9px 0; border-top:1px solid var(--border-soft);
   font-family:var(--mono); font-variant-numeric:tabular-nums; color:var(--text)}
 table.waits td:first-child{font-family:var(--ui)}
+table.waits th:not(:first-child), table.waits td:not(:first-child){text-align:right}
 .acuitychip{display:inline-flex; align-items:center; gap:8px; font-weight:600}
 .acuitychip .dot{width:9px; height:9px; border-radius:50%}
 
 /* load overlay */
 .loadOverlay{position:absolute; inset:0; display:grid; place-items:center;
-  background:rgba(6,19,35,.94); z-index:20; padding:32px}
+  background:rgba(255,255,255,.96); z-index:20; padding:32px}
 .loadOverlay.hidden{display:none}
 .loadBox{font-family:var(--mono); font-size:13px; color:var(--text-dim);
   text-align:center; line-height:1.9; max-width:560px}
-.loadBox code{color:var(--nuhs-cyan)}
+.loadBox code{color:var(--nuhs-deep)}
 .loadOverlay.error .loadBox{color:var(--text)}
 
 .footnote{flex:none; font-size:11.5px; color:var(--text-faint); padding:0 16px 10px}
@@ -152,27 +164,33 @@ table.waits td:first-child{font-family:var(--ui)}
           <button class="btn" id="btn-reset" type="button">Reset</button>
         </div>
 
-        <div class="panel-h" style="padding:20px 0 12px">Acuity legend</div>
-        <div class="legend">
-          <div class="li"><span class="dot" style="background:var(--p1)"></span>P1 — resuscitation</div>
-          <div class="li"><span class="dot" style="background:var(--p2)"></span>P2 — management area</div>
-          <div class="li"><span class="dot" style="background:var(--p3)"></span>P3 — ambulatory</div>
-        </div>
       </div>
     </aside>
 
     <main class="stage">
       <div class="kpis">
-        <div class="kpi"><span class="k">In department now</span><div class="v" id="kpi-inED">0</div></div>
-        <div class="kpi"><span class="k">Median wait &rarr; dispo</span><div class="v" id="kpi-medwait">&mdash;</div></div>
-        <div class="kpi"><span class="k">Longest queue</span><div class="v" id="kpi-queue">&mdash;</div></div>
-        <div class="kpi"><span class="k">Arrivals today</span><div class="v" id="kpi-arrivals">0</div></div>
+        <div class="kpi"><span class="k">In department now</span><div class="v" id="kpi-inED">0</div>
+          <span class="sub" id="sub-inED">patients</span></div>
+        <div class="kpi"><span class="k">Median wait &rarr; disposition</span><div class="v" id="kpi-medwait">&mdash;</div>
+          <span class="sub">rolling 6 h, all acuities</span></div>
+        <div class="kpi"><span class="k">Longest queue</span><div class="v" id="kpi-queue">&mdash;</div>
+          <span class="sub" id="sub-queue">no one waiting</span></div>
+        <div class="kpi"><span class="k">Arrivals today</span><div class="v" id="kpi-arrivals">0</div>
+          <span class="sub" id="sub-arrivals">since 00:00</span></div>
       </div>
 
       <section class="panel flowpanel">
         <div class="flowhead">
           <span class="t">Patient flow</span>
-          <span class="clock" id="simclock">Day 1 &middot; 00:00</span>
+          <span class="right">
+            <span class="legend-inline">
+              <span><i style="background:var(--p1)"></i>P1</span>
+              <span><i style="background:var(--p2)"></i>P2</span>
+              <span><i style="background:var(--p3)"></i>P3</span>
+            </span>
+            <span class="live" id="liveTag"><i></i><span id="liveState">Running</span>&nbsp;&middot; <span id="liveSpeed">&times;60</span></span>
+            <span class="clock" id="simclock">Day 1 &middot; 00:00</span>
+          </span>
         </div>
         <div class="flash" id="flashMsg">queue backing up</div>
         <canvas id="stage"></canvas>
@@ -263,8 +281,10 @@ table.waits td:first-child{font-family:var(--ui)}
   var patients = [], history = [];
   var occ = { triage:0, doctors:0, p1:0, p2:0, p3:0, board:0 };
   var qTriage = [], qZone = { P1:[], P2:[], P3:[] }, qBoard = [];
+  var departed = { Discharge:0, Admit:0, EDTU:0, Decant:0 };
 
   function resetSim(){
+    departed = { Discharge:0, Admit:0, EDTU:0, Decant:0 };
     simMin = 0; nextPid = 1; arrivalsToday = 0; currentDay = 1;
     patients = []; history = [];
     occ = { triage:0, doctors:0, p1:0, p2:0, p3:0, board:0 };
@@ -287,6 +307,7 @@ table.waits td:first-child{font-family:var(--ui)}
     if(Math.floor(simMin/1440)+1 !== currentDay){
       currentDay = Math.floor(simMin/1440)+1;
       arrivalsToday = 0;
+      departed = { Discharge:0, Admit:0, EDTU:0, Decant:0 };
     }
     var rate = P.arrival_rate_per_hour[hourOfSim()] || 1;
     if(Math.random() < rate/60) spawnPatient();
@@ -374,7 +395,7 @@ table.waits td:first-child{font-family:var(--ui)}
         break;
       case "post_discharge": case "post_decant": case "post_edtu":
         p.remaining -= 1;
-        if(p.remaining <= 0) p.stage = "done";
+        if(p.remaining <= 0){ p.stage = "done"; departed[p.disposition] = (departed[p.disposition]||0) + 1; }
         break;
       case "admit_bedreq":
         p.remaining -= 1;
@@ -387,7 +408,7 @@ table.waits td:first-child{font-family:var(--ui)}
       case "queue_board": break;
       case "boarding":
         p.remaining -= 1;
-        if(p.remaining <= 0){ occ.board = Math.max(0, occ.board-1); p.stage = "done"; }
+        if(p.remaining <= 0){ occ.board = Math.max(0, occ.board-1); p.stage = "done"; departed.Admit++; }
         break;
     }
   }
@@ -434,11 +455,14 @@ table.waits td:first-child{font-family:var(--ui)}
   el("s-speed").addEventListener("input", function(){
     speed = Number(this.value);
     el("v-speed").innerHTML = "&times;" + speed;
+    el("liveSpeed").innerHTML = "&times;" + speed;
   });
 
   el("btn-play").addEventListener("click", function(){
     playing = !playing;
     this.textContent = playing ? "Pause" : "Play";
+    el("liveTag").classList.toggle("paused", !playing);
+    el("liveState").textContent = playing ? "Running" : "Paused";
   });
   el("btn-reset").addEventListener("click", resetSim);
 
@@ -490,7 +514,7 @@ table.waits td:first-child{font-family:var(--ui)}
     var pad = 16;
     var w = cssW - pad*2, h = cssH - pad*2;
     var x = pad, y = pad;
-    var colQueue = 0.135, colTriage = 0.105, colZones = 0.395, colDispo = 0.195, colDep = 0.125;
+    var colQueue = 0.12, colTriage = 0.11, colZones = 0.385, colDispo = 0.19, colDep = 0.145;
     var gapX = 0.0125 * w;
     var xQueue  = x;
     var xTriage = xQueue  + colQueue*w  + gapX;
@@ -502,20 +526,21 @@ table.waits td:first-child{font-family:var(--ui)}
     var zoneH = (h - rowGap*2) / 3;
 
     return {
-      queue:   { x:xQueue,  y:y, w:colQueue*w,  h:h, label:"Arrival / Triage Queue" },
-      triage:  { x:xTriage, y:y, w:colTriage*w, h:h, label:"Triage" },
-      P1:      { x:xZones, y:y,                     w:colZones*w, h:zoneH, label:"P1", color:css("--p1"), capKey:"p1", occKey:"p1" },
-      P2:      { x:xZones, y:y+zoneH+rowGap,        w:colZones*w, h:zoneH, label:"P2", color:css("--p2"), capKey:"p2", occKey:"p2" },
-      P3:      { x:xZones, y:y+(zoneH+rowGap)*2,    w:colZones*w, h:zoneH, label:"P3", color:css("--p3"), capKey:"p3", occKey:"p3" },
-      dispo:   { x:xDispo, y:y,                     w:colDispo*w, h:(h-rowGap)/2, label:"Disposition" },
-      board:   { x:xDispo, y:y+(h-rowGap)/2+rowGap, w:colDispo*w, h:(h-rowGap)/2, label:"Boarding Ward",
+      queue:   { x:xQueue,  y:y, w:colQueue*w,  h:h, label:"ARRIVAL QUEUE" },
+      triage:  { x:xTriage, y:y, w:colTriage*w, h:h, label:"TRIAGE", color:css("--triage"), capKey:"triage", occKey:"triage" },
+      P1:      { x:xZones, y:y,                     w:colZones*w, h:zoneH, label:"P1  RESUSCITATION", color:css("--p1"), capKey:"p1", occKey:"p1" },
+      P2:      { x:xZones, y:y+zoneH+rowGap,        w:colZones*w, h:zoneH, label:"P2  MANAGEMENT AREA", color:css("--p2"), capKey:"p2", occKey:"p2" },
+      P3:      { x:xZones, y:y+(zoneH+rowGap)*2,    w:colZones*w, h:zoneH, label:"P3  AMBULATORY", color:css("--p3"), capKey:"p3", occKey:"p3" },
+      dispo:   { x:xDispo, y:y,                     w:colDispo*w, h:(h-rowGap)/2, label:"DISPOSITION" },
+      board:   { x:xDispo, y:y+(h-rowGap)/2+rowGap, w:colDispo*w, h:(h-rowGap)/2, label:"BOARDING FOR WARD",
                  color:css("--boarding"), capKey:"board", occKey:"board" },
-      departed:{ x:xDep,   y:y, w:colDep*w, h:h, label:"Departed" }
+      departed:{ x:xDep,   y:y, w:colDep*w, h:h, label:"LEFT THE ED TODAY" }
     };
   }
 
   function roundRectPath(c, x, y, w, h, r){
     r = Math.min(r, w/2, h/2);
+    if(r <= 0){ c.beginPath(); c.moveTo(x,y); c.lineTo(x+w,y); c.lineTo(x+w,y+h); c.lineTo(x,y+h); c.closePath(); return; }
     c.beginPath();
     c.moveTo(x+r, y);
     c.lineTo(x+w-r, y);              c.arcTo(x+w, y,   x+w, y+r,   r);
@@ -533,13 +558,13 @@ table.waits td:first-child{font-family:var(--ui)}
      The path starts at the top-left corner and runs clockwise, so the top edge
      fills first, then the right, bottom and left. */
   function drawCapacityBox(box, used, capacity){
-    var r = 5;
+    var r = 0;
     roundRectPath(ctx, box.x, box.y, box.w, box.h, r);
-    ctx.fillStyle = "rgba(255,255,255,0.012)";
+    ctx.fillStyle = css("--panel-sunken");
     ctx.fill();
     ctx.lineWidth = 1;
     ctx.strokeStyle = box.color;
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = 0.45;
     ctx.stroke();
     ctx.globalAlpha = 1;
 
@@ -548,7 +573,7 @@ table.waits td:first-child{font-family:var(--ui)}
       var per = roundRectPerimeter(box.w, box.h, r);
       roundRectPath(ctx, box.x, box.y, box.w, box.h, r);
       ctx.save();
-      ctx.lineWidth = 6;
+      ctx.lineWidth = 5;
       ctx.strokeStyle = box.color;
       ctx.lineCap = "butt";
       ctx.setLineDash([per * frac, per]);
@@ -559,8 +584,8 @@ table.waits td:first-child{font-family:var(--ui)}
   }
 
   function drawPlainBox(box){
-    roundRectPath(ctx, box.x, box.y, box.w, box.h, 5);
-    ctx.fillStyle = "rgba(255,255,255,0.012)";
+    roundRectPath(ctx, box.x, box.y, box.w, box.h, 0);
+    ctx.fillStyle = css("--panel-sunken");
     ctx.fill();
     ctx.lineWidth = 1;
     ctx.strokeStyle = css("--border");
@@ -568,15 +593,17 @@ table.waits td:first-child{font-family:var(--ui)}
   }
 
   function boxLabel(box, right){
-    ctx.font = '600 11px "Open Sans", sans-serif';
+    ctx.font = '700 10.5px "Open Sans", sans-serif';
+    if("letterSpacing" in ctx) ctx.letterSpacing = "0.8px";
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
     ctx.fillStyle = box.color || css("--text-dim");
-    ctx.fillText(box.label, box.x + 12, box.y + 20);
+    ctx.fillText(box.label, box.x + 12, box.y + 22);
+    if("letterSpacing" in ctx) ctx.letterSpacing = "0px";
     if(right != null){
-      ctx.font = '600 11px "IBM Plex Mono", monospace';
+      ctx.font = '600 12px "IBM Plex Mono", monospace';
       ctx.textAlign = "right";
-      ctx.fillStyle = box.color || css("--text-dim");
-      ctx.fillText(right, box.x + box.w - 12, box.y + 20);
+      ctx.fillStyle = css("--text");
+      ctx.fillText(right, box.x + box.w - 12, box.y + 22);
     }
   }
 
@@ -609,13 +636,13 @@ table.waits td:first-child{font-family:var(--ui)}
     ctx.clearRect(0,0,cssW,cssH);
     var L = layout();
 
-    ["queue","triage","dispo","departed"].forEach(function(k){ drawPlainBox(L[k]); });
-    ["P1","P2","P3","board"].forEach(function(k){
+    ["queue","dispo","departed"].forEach(function(k){ drawPlainBox(L[k]); });
+    ["triage","P1","P2","P3","board"].forEach(function(k){
       drawCapacityBox(L[k], occ[L[k].occKey], cap[L[k].capKey]);
     });
 
-    boxLabel(L.queue, null);
-    boxLabel(L.triage, null);
+    boxLabel(L.queue, String(qTriage.length));
+    boxLabel(L.triage, occ.triage + " / " + cap.triage);
     ["P1","P2","P3"].forEach(function(k){
       boxLabel(L[k], occ[L[k].occKey] + " / " + cap[L[k].capKey]);
     });
@@ -624,6 +651,7 @@ table.waits td:first-child{font-family:var(--ui)}
     var dispoCount = patients.filter(function(p){ return boxKeyFor(p) === "dispo"; }).length;
     boxLabel(L.dispo, String(dispoCount));
     boxLabel(L.departed, null);
+    drawDeparted(L.departed);
 
     for(var i=0;i<patients.length;i++){
       var p = patients[i];
@@ -631,17 +659,46 @@ table.waits td:first-child{font-family:var(--ui)}
       // stable pseudo-random slot inside the box, seeded by patient id.
       // A mixing hash, not a modulus — sequential ids must not line up on a diagonal.
       var sx = hash01(p.id, 1), sy = hash01(p.id, 2);
-      var tx = box.x + 14 + sx * Math.max(1, box.w - 28);
-      var ty = box.y + 30 + sy * Math.max(1, box.h - 44);
+      var tx = box.x + 16 + sx * Math.max(1, box.w - 32);
+      var ty = box.y + 40 + sy * Math.max(1, box.h - 54);
       if(p.rx === undefined){ p.rx = tx; p.ry = ty; }
       p.rx += (tx - p.rx) * 0.12;
       p.ry += (ty - p.ry) * 0.12;
 
       ctx.beginPath();
       ctx.fillStyle = colorFor(p.triageAcuity);
-      ctx.arc(p.rx, p.ry, 4, 0, Math.PI*2);
+      ctx.arc(p.rx, p.ry, 4.5, 0, Math.PI*2);
       ctx.fill();
+      ctx.lineWidth = 1.2; ctx.strokeStyle = "#FFFFFF"; ctx.stroke();
     }
+  }
+
+  /* Departures today: total, then one bar per destination. */
+  function drawDeparted(box){
+    var rows = [["Discharged","Discharge",css("--positive")],["Admitted to ward","Admit",css("--boarding")],
+                ["EDTU","EDTU",css("--edtu")],["Other hospital","Decant",css("--p2")]];
+    var total = rows.reduce(function(s,r){ return s + (departed[r[1]]||0); }, 0);
+    var x = box.x + 12, w = box.w - 24, y = box.y + 66;
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ctx.font = '600 30px "IBM Plex Mono", monospace';
+    ctx.fillStyle = css("--text");
+    ctx.fillText(String(total), x, y);
+    ctx.font = '400 11.5px "Open Sans", sans-serif';
+    ctx.fillStyle = css("--text-faint");
+    ctx.fillText("patients", x, y + 18);
+    y += 56;
+    rows.forEach(function(r){
+      var n = departed[r[1]] || 0, frac = total ? n/total : 0;
+      ctx.font = '400 12px "Open Sans", sans-serif';
+      ctx.fillStyle = css("--text-dim"); ctx.textAlign = "left";
+      ctx.fillText(r[0], x, y);
+      ctx.font = '600 12px "IBM Plex Mono", monospace';
+      ctx.fillStyle = css("--text"); ctx.textAlign = "right";
+      ctx.fillText(String(n), x + w, y);
+      ctx.fillStyle = css("--border-soft"); ctx.fillRect(x, y + 7, w, 5);
+      ctx.fillStyle = r[2]; ctx.fillRect(x, y + 7, w*frac, 5);
+      y += 42;
+    });
   }
 
   /* ---------- stats ---------- */
@@ -670,7 +727,7 @@ table.waits td:first-child{font-family:var(--ui)}
       div.className = "resbar";
       div.innerHTML =
         '<div class="rlabel"><span>' + r.label + '</span>' +
-        '<span class="n">' + used + ' / ' + capacity + '</span></div>' +
+        '<span class="n">' + used + ' / ' + capacity + ' <span style="color:var(--text-faint)">&middot; ' + Math.round(pct) + '%</span></span></div>' +
         '<div class="track"><div class="fill ' + cls + '" style="width:' + pct + '%"></div></div>';
       container.appendChild(div);
     });
@@ -709,12 +766,22 @@ table.waits td:first-child{font-family:var(--ui)}
                            qZone.P3.length, qBoard.length);
     el("flashMsg").classList.toggle("show", longest > 15);
     el("kpi-queue").textContent = longest;
+    var names = [["triage",qTriage.length],["a P1 bay",qZone.P1.length],["P2 space",qZone.P2.length],
+                 ["P3 space",qZone.P3.length],["a ward bed",qBoard.length]];
+    names.sort(function(a,b){ return b[1]-a[1]; });
+    el("sub-queue").innerHTML = longest > 0 ? "waiting for <b>" + names[0][0] + "</b>" : "no one waiting";
   }
 
   function renderStats(){
     el("simclock").textContent = fmtClock(simMin);
     el("kpi-inED").textContent = patients.length;
+    var withDoc = patients.filter(function(p){ return p.stage === "with_doctor"; }).length;
+    el("sub-inED").innerHTML = "<b>" + withDoc + "</b> with a doctor right now";
     el("kpi-arrivals").textContent = arrivalsToday;
+    var hrs = (simMin % 1440) / 60;
+    el("sub-arrivals").innerHTML = hrs >= 1
+      ? "since 00:00 &middot; <b>" + (arrivalsToday / hrs).toFixed(1) + "</b> per hour"
+      : "since 00:00";
     renderResbars();
     renderWaits();
     checkFlash();
@@ -778,6 +845,8 @@ table.waits td:first-child{font-family:var(--ui)}
         validateParams(data);
         P = data;
         resetSim();
+        // presentation mode starts mid-afternoon so the floor is already busy
+        if(NUHS.isDemo && NUHS.isDemo()){ for(var i=0;i<14*60;i++) stepMinute(); }
         resizeCanvas();
         el("loadOverlay").classList.add("hidden");
         requestAnimationFrame(loop);

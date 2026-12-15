@@ -39,6 +39,11 @@ Then open:
 - SIMULATE — <http://localhost:8000/ed_flow_sim.html>
 - CE - <http://localhost:8000/ed_flow_playback.html>
 
+For clean screenshots (slides, demos), add `?demo=1` to any page, e.g.
+<http://localhost:8000/ed_flow_sim.html?demo=1>. Presentation mode hides the
+Import / Export / PNG / Settings / Save buttons, keeps itself on when you switch
+tabs, and starts SIMULATE at 14:00 on day 1 so the department is already busy.
+
 Stop the server with `Ctrl-C`, or from another terminal:
 
 ```bash

@@ -352,7 +352,7 @@
   function drawGrid(){
     var step = 40, v = state.view;
     ctx.save();
-    ctx.strokeStyle = "rgba(168,186,208,0.10)";
+    ctx.strokeStyle = "rgba(75,91,110,0.10)";
     ctx.lineWidth = 1/v.k;
     ctx.beginPath();
     for(var x=0; x<=state.map.width; x+=step){ ctx.moveTo(x,0); ctx.lineTo(x,state.map.height); }

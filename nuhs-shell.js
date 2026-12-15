@@ -71,12 +71,22 @@
     return s || fallback || "ed-flow-plan";
   }
 
+  /* ---------- presentation mode ----------
+     ?demo=1 hides the builder controls (Import, Export, PNG, Settings, Save)
+     so the screens can be captured for slides. The app is otherwise unchanged. */
+  function isDemo(){
+    try{ return new URLSearchParams(location.search).get("demo") === "1"; }
+    catch(e){ return false; }
+  }
+
   /* ---------- top bar ---------- */
   /* opts: { active:"plan"|"simulate"|"playback", onImport, onExport, onPng, onSave,
              onHelp, pngEnabled:Boolean, showPng:Boolean } */
   function mountTopBar(opts){
     opts = opts || {};
     var bar = el("header", "topbar");
+    var demo = isDemo();
+    if(demo) document.body.classList.add("demo");
 
     bar.appendChild(el("div", "brand", "Emergency Department Simulator"));
 
@@ -85,7 +95,7 @@
      ["simulate","SIMULATE","ed_flow_sim.html"],
      ["playback","PLAYBACK","ed_flow_playback.html"]].forEach(function(t){
       var a = el("a", "tab" + (opts.active === t[0] ? " active" : ""), t[1]);
-      a.href = t[2];
+      a.href = t[2] + (demo ? "?demo=1" : "");
       if(opts.active === t[0]) a.setAttribute("aria-current","page");
       tabs.appendChild(a);
     });
@@ -237,6 +247,7 @@
     loadSettings: loadSettings,
     saveSettings: saveSettings,
     mountTopBar: mountTopBar,
+    isDemo: isDemo,
     openSettings: openSettings,
     confirm: confirmDialog,
     toast: toast,
